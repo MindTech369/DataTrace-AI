@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discrepancy results · DataTrace AI</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./results.js"></script>
+</head>
+<body>
+  <header class="topbar"><div class="wrap brand">DataTrace<span> AI</span></div></header>
+  <main class="wrap">
+    <h1>Discrepancy results</h1>
+    <p class="intro">Review conflicting metrics and the evidence behind each finding.</p>
+    <section class="panel" aria-label="Findings">
+      <div class="toolbar">
+        <p id="status" role="status">Loading findings…</p>
+        <span class="badge">Sample data</span>
+      </div>
+      <button type="button" id="retry" hidden>Try again</button>
+      <div id="table-region" class="table-region" role="region" aria-label="Discrepancy table" tabindex="0" hidden>
+        <table aria-label="Discrepancies">
+          <thead><tr><th scope="col">Type</th><th scope="col">Affected record</th><th scope="col">Description</th><th scope="col">Details</th></tr></thead>
+          <tbody id="findings"></tbody>
+        </table>
+      </div>
+      <noscript><p class="notice">Enable JavaScript to view the findings.</p></noscript>
+    </section>
+  </main>
+  <dialog id="details" aria-labelledby="details-title">
+    <div class="dialog-header">
+      <h2 id="details-title"></h2>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </div>
+    <p id="details-record" class="record"></p>
+    <p id="details-description"></p>
+    <h3>Evidence</h3>
+    <ul id="evidence"></ul>
+    <p id="no-evidence" hidden>No evidence is available for this finding.</p>
+  </dialog>
+</body>
+</html>

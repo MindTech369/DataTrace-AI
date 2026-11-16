@@ -1,0 +1,58 @@
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #172b29;
+  background: #f3f7f5;
+  line-height: 1.5;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.wrap { width: min(71rem, calc(100% - 2rem)); margin-inline: auto; }
+.topbar { background: #112e2a; color: white; }
+.brand { padding-block: 1rem; font-size: 1.125rem; font-weight: 750; }
+.brand span { color: #a5e1c4; }
+main { padding-block: clamp(2rem, 6vw, 4.5rem); }
+h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.12; margin: 0; }
+.intro { margin: .75rem 0 1.75rem; color: #45615c; }
+.panel { background: white; border: 1px solid #d6e4de; border-radius: 1rem; box-shadow: 0 8px 24px #112e2a0d; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: 1rem; }
+.toolbar p { margin: 0; font-weight: 650; }
+.badge { background: #e4f3eb; color: #245441; padding: .25rem .65rem; border-radius: 1rem; font-size: .875rem; }
+.table-region { overflow: auto; border-radius: 0 0 1rem 1rem; }
+table { width: 100%; min-width: 40rem; border-collapse: collapse; text-align: left; }
+th, td { padding: .95rem 1rem; vertical-align: top; border-top: 1px solid #dce7e2; }
+th { background: #edf4f0; color: #38534c; font-size: .875rem; }
+td:first-child, .record { font-weight: 650; }
+button {
+  min-height: 2.75rem;
+  padding: .35rem .75rem;
+  font: inherit;
+  color: #174e3c;
+  background: #fff;
+  border: 1px solid #729889;
+  border-radius: .5rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover { background: #e9f5ee; }
+:focus-visible { outline: 3px solid #176f58; outline-offset: 2px; }
+.table-region:focus-visible { outline-offset: -3px; }
+#retry, .notice { margin: 0 1rem 1rem; }
+dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: clamp(1rem, 4vw, 1.75rem);
+  color: inherit;
+  border: 1px solid #d6e4de;
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop { background: #0c251fc2; }
+.dialog-header { display: flex; align-items: start; justify-content: space-between; gap: .75rem; }
+.dialog-header h2 { margin: 0; line-height: 1.2; }
+dialog h3 { margin-bottom: .5rem; }
+dialog ul { padding-inline-start: 1.25rem; }
+dialog li + li { margin-top: .45rem; }
+@media (max-width: 42rem) {
+  th, td { padding: .75rem; }
+}

@@ -1,0 +1,25 @@
+[
+  {
+    "type": "Date filter mismatch",
+    "record": "Net revenue · September 2026",
+    "description": "The finance export and dashboard assign the same order to different months.",
+    "evidence": [
+      "Order DEMO-1048 was created on September 30 and settled on October 1.",
+      "The dashboard groups by order creation date. The finance export groups by settlement date."
+    ]
+  },
+  {
+    "type": "Definition mismatch",
+    "record": "Active customers · Q3 2026",
+    "description": "One report includes trial accounts in its active customer count.",
+    "evidence": [
+      "The adoption report counts trial accounts with recent activity.",
+      "The executive report counts paid accounts with recent activity."
+    ]
+  },
+  {
+    "type": "Duplicate records",
+    "record": "Orders · Retail channel",
+    "description": "The order total differs between the operational report and the warehouse extract."
+  }
+]
