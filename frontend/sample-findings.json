@@ -1,25 +1,81 @@
 [
   {
-    "type": "Date filter mismatch",
-    "record": "Net revenue · September 2026",
-    "description": "The finance export and dashboard assign the same order to different months.",
-    "evidence": [
-      "Order DEMO-1048 was created on September 30 and settled on October 1.",
-      "The dashboard groups by order creation date. The finance export groups by settlement date."
+    "id": "DT-01",
+    "label": "Revenue date filter",
+    "problem": "Why do the September dashboard and finance export disagree on net revenue?",
+    "findings": [
+      {
+        "type": "Date filter mismatch",
+        "record": "Net revenue · September 2026",
+        "description": "An order appears in different months across the two reports.",
+        "checks": [
+          {
+            "name": "Compare report date fields",
+            "result": "Difference found",
+            "detail": "The dashboard uses order creation date and the finance export uses settlement date."
+          },
+          {
+            "name": "Inspect order DEMO-1048",
+            "result": "Difference found",
+            "detail": "Created September 30 and settled October 1."
+          }
+        ],
+        "evidence": [
+          {
+            "source": "Demo order DEMO-1048",
+            "detail": "Created September 30, 2026. Settled October 1, 2026."
+          }
+        ],
+        "explanation": "Each report assigns the same order to a different month because they use different date fields. Use the same date field and rerun both reports to reconcile the totals."
+      }
     ]
   },
   {
-    "type": "Definition mismatch",
-    "record": "Active customers · Q3 2026",
-    "description": "One report includes trial accounts in its active customer count.",
-    "evidence": [
-      "The adoption report counts trial accounts with recent activity.",
-      "The executive report counts paid accounts with recent activity."
+    "id": "DT-02",
+    "label": "Active customer definition",
+    "problem": "Why does the adoption report count more active customers than the executive report?",
+    "findings": [
+      {
+        "type": "Definition mismatch",
+        "record": "Active customers · Q3 2026",
+        "description": "The reports apply different eligibility rules to active accounts.",
+        "checks": [
+          {
+            "name": "Compare account eligibility rules",
+            "result": "Difference found",
+            "detail": "The adoption report includes active trial accounts and the executive report counts active paid accounts only."
+          }
+        ],
+        "evidence": [
+          {
+            "source": "Demo metric definitions",
+            "detail": "Adoption: trial or paid with recent activity. Executive: paid with recent activity."
+          }
+        ],
+        "explanation": "The adoption report includes active trials. Apply the same paid-account filter to both reports before comparing their counts."
+      }
     ]
   },
   {
-    "type": "Duplicate records",
-    "record": "Orders · Retail channel",
-    "description": "The order total differs between the operational report and the warehouse extract."
+    "id": "DT-03",
+    "label": "Matching orders",
+    "problem": "Do the warehouse and dashboard order counts disagree for the retail channel in October?",
+    "findings": [],
+    "outcome": {
+      "explanation": "The order counts match for the same month and channel.",
+      "evidence": [
+        {
+          "source": "Demo October retail report extracts",
+          "detail": "Warehouse: 1,240 orders. Dashboard: 1,240 orders."
+        }
+      ],
+      "checks": [
+        {
+          "detail": "Both reports show 1,240 orders.",
+          "result": "No difference found",
+          "name": "Compare October retail order counts"
+        }
+      ]
+    }
   }
 ]

@@ -37,7 +37,7 @@ button {
 button:hover { background: #e9f5ee; }
 :focus-visible { outline: 3px solid #176f58; outline-offset: 2px; }
 .table-region:focus-visible { outline-offset: -3px; }
-#retry, .notice { margin: 0 1rem 1rem; }
+#retry { margin: 0 1rem 1rem; }
 dialog {
   width: min(34rem, calc(100% - 2rem));
   max-height: calc(100% - 2rem);
@@ -56,3 +56,23 @@ dialog li + li { margin-top: .45rem; }
 @media (max-width: 42rem) {
   th, td { padding: .75rem; }
 }
+
+.investigation { display: grid; gap: .5rem; padding: 1rem; }
+.investigation label { font-weight: 650; }
+.investigation select, .investigation textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .55rem .75rem;
+  border: 1px solid #729889;
+  border-radius: .5rem;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.investigation textarea { resize: vertical; }
+.investigation .help { margin: 0 0 .5rem; color: #45615c; font-size: .875rem; }
+#submit { justify-self: start; background: #17533f; color: white; }
+#submit:hover { background: #113f30; }
+button:disabled { opacity: .65; cursor: wait; }
+.outcome { padding: 0 1rem 1rem; }
+.outcome h3 { margin-bottom: .5rem; }

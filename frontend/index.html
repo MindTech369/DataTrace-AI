@@ -3,28 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Discrepancy results · DataTrace AI</title>
+  <title>KPI investigation · DataTrace AI</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./results.js"></script>
 </head>
 <body>
   <header class="topbar"><div class="wrap brand">DataTrace<span> AI</span></div></header>
   <main class="wrap">
-    <h1>Discrepancy results</h1>
-    <p class="intro">Review conflicting metrics and the evidence behind each finding.</p>
+    <h1>Investigate a KPI discrepancy</h1>
+    <p class="intro">Describe a difference between two reports and review the checks, evidence, and explanation.</p>
+    <form class="panel investigation" id="investigation">
+      <label for="example">Demo case</label>
+      <select id="example" aria-describedby="example-help" disabled>
+        <option value="">Choose an example</option>
+      </select>
+      <p class="help" id="example-help">Demo mode uses prepared results for the example problems.</p>
+      <label for="problem">Problem description</label>
+      <textarea id="problem" rows="3" required maxlength="2000" placeholder="Which KPI differs, and which reports are you comparing?"></textarea>
+      <button type="submit" id="submit">Run investigation</button>
+      <noscript><p>Enable JavaScript to run an investigation.</p></noscript>
+    </form>
+    <h2>Investigation results</h2>
     <section class="panel" aria-label="Findings">
       <div class="toolbar">
-        <p id="status" role="status">Loading findings…</p>
-        <span class="badge">Sample data</span>
+        <p id="status" role="status">Submit a problem to see results.</p>
+        <span class="badge">Demo mode</span>
       </div>
       <button type="button" id="retry" hidden>Try again</button>
+      <div class="outcome" id="outcome" hidden>
+        <h3>Checks</h3><ul id="outcome-checks"></ul>
+        <h3>Evidence</h3><ul id="outcome-evidence"></ul>
+        <h3>Explanation</h3><p id="outcome-explanation"></p>
+      </div>
       <div id="table-region" class="table-region" role="region" aria-label="Discrepancy table" tabindex="0" hidden>
         <table aria-label="Discrepancies">
           <thead><tr><th scope="col">Type</th><th scope="col">Affected record</th><th scope="col">Description</th><th scope="col">Details</th></tr></thead>
           <tbody id="findings"></tbody>
         </table>
       </div>
-      <noscript><p class="notice">Enable JavaScript to view the findings.</p></noscript>
+
     </section>
   </main>
   <dialog id="details" aria-labelledby="details-title">
@@ -34,9 +51,12 @@
     </div>
     <p id="details-record" class="record"></p>
     <p id="details-description"></p>
+    <h3>Checks</h3>
+    <ul id="checks"></ul>
     <h3>Evidence</h3>
     <ul id="evidence"></ul>
-    <p id="no-evidence" hidden>No evidence is available for this finding.</p>
+    <h3>Explanation</h3>
+    <p id="explanation"></p>
   </dialog>
 </body>
 </html>
