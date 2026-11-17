@@ -44,7 +44,11 @@ Four controlled cases were evaluated:
 
 ## Integration status
 
-The standalone implementation was tested locally.
-Imports, file paths, and execution instructions still need
-to be adapted and tested within the team repository.
-Agent and interface integration remain pending.
+Knowledge retrieval and RAG module import passed on a
+downloaded copy of the team repository.
+
+The example successfully assembled SQL evidence and references.
+Paid answer generation was tested previously in the standalone
+project and was not repeated after reorganizing the files.
+
+Agent and interface integration testing remains pending.
