@@ -47,6 +47,10 @@ order was delivered by the reporting-period end.
 
 ## Integration status
 
-The database was tested locally.
-Database upload and team-repository execution checks
-are pending.
+datatrace.db is available in the data/ folder.
+
+Read-only database access and the January status-filter
+baseline passed on a downloaded copy of the team repository.
+
+The example returned 7,269 total orders, 7,069 delivered
+orders, and a difference of 200.
