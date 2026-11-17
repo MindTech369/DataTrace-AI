@@ -22,8 +22,8 @@ tools and RAG responses.
 
 ## Saved evaluation reports
 
-The evaluation/ folder is intended to store JSON snapshots
-of test inputs, generated answers, and review results.
+The evaluation/ folder contains JSON snapshots of test
+inputs, generated answers, and review results.
 
 These files are saved evaluation records, not executable tests.
 Use the latest timestamped report for the revised review.
@@ -41,6 +41,13 @@ Earlier reports are retained for comparison.
 
 ## Integration status
 
-Checks were completed in the standalone local project.
-Execution checks for the team repository structure are pending.
-End-to-end testing with the agent and interface is also pending.
+check_setup.py and the preview mode of run_example.py passed
+on a downloaded copy of the team repository using the
+developer's existing Python environment.
+
+No OpenAI request was sent during these checks.
+Paid RAG generation was evaluated previously in the standalone
+project and was not repeated after reorganizing the files.
+
+Testing on another team member's environment and end-to-end
+testing with the agent and interface remain pending.
