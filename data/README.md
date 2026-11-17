@@ -5,7 +5,7 @@ discrepancies in DataTrace AI.
 
 ## SQLite database
 
-The planned database file is datatrace.db.
+The database file is datatrace.db.
 
 It contains two tables:
 
