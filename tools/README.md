@@ -9,6 +9,9 @@ data_tools.py contains the calculation and investigation
 functions. SQL queries are executed through a supplied
 SQLite connection using Pandas.
 
+These tools return computed evidence; they do not generate
+the natural-language RAG answer.
+
 ## Functions
 
 - validate_inputs:
@@ -60,7 +63,11 @@ The duplicate table is synthetic and is for testing only.
 
 ## Integration status
 
-The functions were tested in the standalone local project.
-Team repository paths and imports still need integration testing.
-These tools return computed evidence; they do not generate
-the natural-language RAG answer.
+Tool imports, database access, and the January status-filter
+baseline passed on a downloaded copy of the team repository.
+
+The example returned 7,269 total orders, 7,069 delivered
+orders, and a difference of 200.
+
+Other tool checks were completed previously in the standalone
+project. Full-system integration testing remains pending.
