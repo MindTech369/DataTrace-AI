@@ -1,6 +1,8 @@
 
 from agent.state import AgentState
-
+from agent.llm import get_llm
+from pathlib import Path
+from rag.retrieval import KnowledgeRetriever
 
 def input_validation_node(state: AgentState) -> dict:
     required_fields = [
@@ -35,12 +37,29 @@ def rag_retrieval_node(state: AgentState) -> dict:
     Retrieve relevant business knowledge using the RAG system.
     """
 
-    # RAG integration will be added later.
-    rag_context = ""
+    retriever = KnowledgeRetriever(
+        Path(__file__).resolve().parent.parent / "rag" / "knowledge_base"
+    )
+
+    question = state.get("user_problem", "")
+    kpi = state.get("identified_kpi", "")
+
+    search_query = f"{question} {kpi}"
+
+    references = retriever.retrieve(
+        search_query,
+        top_k=2
+    )
+
+    rag_context = "\n\n".join(
+        f"[{item['chunk_id']}]\n{item['text']}"
+        for item in references
+    )
 
     return {
         "rag_context": rag_context
     }
+
 
 
 
@@ -50,10 +69,31 @@ def problem_analysis_node(state: AgentState) -> dict:
     Understand the business problem and identify the relevant KPI.
     """
 
-    # LLM integration will be added later.
+    llm = get_llm()
+
+    prompt = f"""
+    You are an AI data analyst.
+
+    Analyze the following discrepancy:
+
+    User problem: {state.get("user_problem", "")}
+    Report A: {state.get("report_a", "")}
+    Report B: {state.get("report_b", "")}
+    Data source: {state.get("data_source", "")}
+
+    Identify the main KPI related to this problem.
+
+    Return only the KPI name.
+    If the KPI cannot be identified, return "Unknown".
+    """
+
+    response = llm.invoke(prompt)
+    identified_kpi = response.content.strip()
+
     return {
-        "identified_kpi": ""
+        "identified_kpi": identified_kpi
     }
+
 
 
 

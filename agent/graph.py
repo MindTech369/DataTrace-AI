@@ -34,15 +34,17 @@ builder.add_conditional_edges(
     "input_validation",
     validation_router,
     {
-        "valid": "rag_retrieval",
-        "invalid": "request_clarification",
+        {"valid": "problem_analysis", "invalid": "request_clarification"}
     },
 )
 builder.add_edge("request_clarification", END)
-builder.add_edge("rag_retrieval", "problem_analysis")
-builder.add_edge("problem_analysis", "investigation_planning")
+
+builder.add_edge("problem_analysis", "rag_retrieval")
+builder.add_edge("rag_retrieval", "investigation_planning")
+
 builder.add_edge("investigation_planning", "tool_execution")
 builder.add_edge("tool_execution", "evidence_verification")
+
 builder.add_conditional_edges(
     "evidence_verification",
     evidence_router,
@@ -52,5 +54,6 @@ builder.add_conditional_edges(
         "insufficient": "final_response",
     },
 )
+
 builder.add_edge("final_response", END)
 graph = builder.compile()
