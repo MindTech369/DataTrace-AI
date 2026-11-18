@@ -34,3 +34,7 @@ class AgentState(TypedDict, total=False):
     
     # Message sent to the user when required input is missing
     clarification_message: str
+    
+    # Workflow Execution Management
+    execution_status: str
+    execution_errors: list[str]

@@ -5,6 +5,7 @@ from pathlib import Path
 from rag.retrieval import KnowledgeRetriever
 
 def input_validation_node(state: AgentState) -> dict:
+
     required_fields = [
         "user_problem",
         "report_a",
@@ -168,4 +169,31 @@ def request_clarification_node(state: AgentState) -> dict:
 
     return {
         "clarification_message": message
+    }
+    
+    
+    
+    
+def start_execution_node(state: AgentState) -> dict:
+    """Mark the agent workflow as running."""
+    return {
+        "execution_status": "running",
+        "execution_errors": []
+    }
+    
+    
+    
+def workflow_completion_node(state: AgentState) -> dict:
+    """Mark the current workflow execution as completed."""
+    return {
+        "execution_status": "completed"
+    }  
+    
+    
+    
+    
+def workflow_error_node(state: AgentState) -> dict:
+    """Mark workflow execution as failed."""
+    return {
+        "execution_status": "failed"
     }
