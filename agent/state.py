@@ -18,6 +18,8 @@ class AgentState(TypedDict, total=False):
 
     # Problem Understanding & KPI Identification
     identified_kpi: str
+    report_settings: dict
+    missing_info: list[str]
 
     # Investigation Planning
     investigation_plan: list[dict]
