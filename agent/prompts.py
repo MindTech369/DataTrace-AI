@@ -25,3 +25,47 @@ def wrap_user_input(text: str) -> str:
     # Remove any tag the user typed to break out of the tags
     cleaned = str(text).replace("<user_input>", "").replace("</user_input>", "")
     return f"<user_input>\n{cleaned}\n</user_input>"
+
+
+# 2. Intent Understanding + KPI Identification
+
+
+INTENT_PROMPT = """Extract the investigation details from the user's message.
+
+Known KPIs:
+- delivered_order_count: number of distinct orders with status "delivered".
+  Use this KPI whenever the user talks about order counts or the number of orders,
+  even if the reports use different status filters.
+
+Rules:
+- Dates use the format YYYY-MM-DD. The end date is exclusive.
+  Example: "January 2018" means start_date 2018-01-01 and end_date_exclusive 2018-02-01.
+- Order status is one of: all, delivered, shipped, canceled, unavailable, invoiced, processing, created, approved.
+- Only extract what the user actually said. If something is not mentioned, leave it empty. Never guess.
+- Extract the details of each report separately. If you apply a date range or status
+  from one report to the other because the sentence suggests it, write it in assumptions.
+- If the KPI does not match a known KPI, leave kpi empty.
+- List every important missing detail in missing_info.
+
+{user_input}
+"""
+
+#
+# 3. Investigation Planning
+
+
+PLANNING_PROMPT = """Plan the investigation of a KPI discrepancy.
+
+Investigation details (extracted from the user's request):
+{intent}
+
+Choose the data checks that can explain the difference between Report A and Report B, and call them.
+
+Rules:
+- If the reports use different status filters, call check_status_filter with the shared date range and the more specific status.
+- If the reports use different date ranges, call check_date_range with both ranges and the shared status.
+- If the settings look the same but the values differ, or if assumptions were made, call check_date_range and check_duplicates to test them.
+- Use only dates and statuses from the investigation details. Never invent them.
+- Use the table 'orders' for check_duplicates unless the details say otherwise.
+- You may call more than one check. Only call the checks; do not explain.
+"""
