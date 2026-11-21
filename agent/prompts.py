@@ -49,3 +49,23 @@ Rules:
 
 {user_input}
 """
+
+#
+# 3. Investigation Planning
+
+
+PLANNING_PROMPT = """Plan the investigation of a KPI discrepancy.
+
+Investigation details (extracted from the user's request):
+{intent}
+
+Choose the data checks that can explain the difference between Report A and Report B, and call them.
+
+Rules:
+- If the reports use different status filters, call check_status_filter with the shared date range and the more specific status.
+- If the reports use different date ranges, call check_date_range with both ranges and the shared status.
+- If the settings look the same but the values differ, or if assumptions were made, call check_date_range and check_duplicates to test them.
+- Use only dates and statuses from the investigation details. Never invent them.
+- Use the table 'orders' for check_duplicates unless the details say otherwise.
+- You may call more than one check. Only call the checks; do not explain.
+"""
