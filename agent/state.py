@@ -24,6 +24,7 @@ class AgentState(TypedDict, total=False):
     # Investigation Planning
     investigation_plan: list[dict]
     selected_tools: list[str]
+    investigation_attempts: int
 
     # Tool Execution
     tool_results: list[dict]
