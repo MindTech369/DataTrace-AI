@@ -1,9 +1,9 @@
 
 from agent.state import AgentState
-from agent.llm import get_llm
 from pathlib import Path
 from rag.retrieval import KnowledgeRetriever
 from agent.intent import understand_request
+from agent.planning import plan_investigation, run_checks
 
 def input_validation_node(state: AgentState) -> dict:
 
@@ -89,16 +89,27 @@ def problem_analysis_node(state: AgentState) -> dict:
 
 
 
-
 def investigation_planning_node(state: AgentState) -> dict:
     """
     Plan the investigation and select the required analysis tools.
     """
 
-    # LLM integration and tool selection will be added later.
+    intent = state.get("report_settings", {}) or {}
+
+    intent = {
+        **intent,
+        "kpi": state.get("identified_kpi") or intent.get("kpi"),
+        "previous_tool_results": state.get("tool_results", [])
+    }
+
+    tool_calls = plan_investigation(intent)
+
     return {
-        "investigation_plan": [],
-        "selected_tools": []
+        "investigation_plan": tool_calls,
+        "selected_tools": [
+            call["name"] for call in tool_calls
+        ],
+        "investigation_attempts": state.get("investigation_attempts", 0) + 1
     }
 
 
@@ -107,14 +118,29 @@ def investigation_planning_node(state: AgentState) -> dict:
 
 def tool_execution_node(state: AgentState) -> dict:
     """
-    Execute the selected data analysis tools.
+    Execute selected tools and preserve previous investigation results.
     """
 
-    # Tool integration will be added later.
-    return {
-        "tool_results": []
-    }
+    tool_calls = state.get("investigation_plan", [])
 
+    new_results = run_checks(tool_calls)
+
+    previous_results = state.get("tool_results", [])
+
+    all_results = previous_results + new_results
+
+    new_errors = [
+        f"{item['tool']}: {item['error']}"
+        for item in new_results
+        if "error" in item
+    ]
+
+    previous_errors = state.get("execution_errors", [])
+
+    return {
+        "tool_results": all_results,
+        "execution_errors": previous_errors + new_errors
+    }
 
 
 
@@ -168,22 +194,24 @@ def start_execution_node(state: AgentState) -> dict:
     """Mark the agent workflow as running."""
     return {
         "execution_status": "running",
-        "execution_errors": []
+        "execution_errors": [],
+        "investigation_attempts": 0
     }
     
     
     
 def workflow_completion_node(state: AgentState) -> dict:
-    """Mark the current workflow execution as completed."""
+
+    execution_errors = state.get("execution_errors", [])
+
+    if execution_errors:
+        return {
+            "execution_status": "completed_with_errors"
+        }
+
     return {
         "execution_status": "completed"
-    }  
-    
-    
-    
-    
-def workflow_error_node(state: AgentState) -> dict:
-    """Mark workflow execution as failed."""
-    return {
-        "execution_status": "failed"
     }
+    
+    
+    
