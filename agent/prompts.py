@@ -67,6 +67,7 @@ Rules:
 - If the settings look the same but the values differ, or if assumptions were made, call check_date_range and check_duplicates to test them.
 - Use only dates and statuses from the investigation details. Never invent them.
 - Use the table 'orders' for check_duplicates unless the details say otherwise.
+- If previous_tool_results exist, do not repeat a check with the same arguments. Choose a different check that could explain the remaining difference.
 - You may call more than one check. Only call the checks; do not explain.
 """
 
@@ -96,6 +97,7 @@ How to write the final response:
 - Use only numbers that appear in the reported values or the check results. Never invent or calculate new numbers.
 - Refer to the rule IDs or document sections you relied on, for example RULE-01.
 - Use these four short sections: Checks performed, Evidence, Most likely cause, Limitations.
+- Start each section on a new line with its name in bold, for example **Evidence:**.
 - Start each section on a new line with its name in bold, for example **Evidence:**.
 - If the evidence is insufficient, say so clearly and state what information is needed.
 """
