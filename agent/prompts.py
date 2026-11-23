@@ -88,10 +88,12 @@ Results of the read-only data checks:
 {tool_results}
 
 How to judge the evidence:
+- Evaluate all available tool results, including successful and failed checks. A single failed check does not make the evidence insufficient on its own.
 - A cause is confirmed only if the computed numbers reproduce BOTH reported values and their difference.
 - If the computed numbers reproduce only one report, say which report matches the KPI definition and that the other value could not be reproduced.
-- If a check failed, no check was run, or the numbers do not match, the evidence is insufficient.
-- Use "more_checks_needed" only if another available check (check_status_filter, check_date_range, check_duplicates) could explain the difference and has not been run yet.
+- Use "more_checks_needed" only if an available check that has not been run yet (check_status_filter, check_date_range, check_duplicates) could explain the difference.
+- Use "insufficient" when the available evidence cannot establish the cause and no relevant check remains.
+- Report failed checks under Limitations, without discarding the evidence from successful checks.
 
 How to write the final response:
 - Use only numbers that appear in the reported values or the check results. Never invent or calculate new numbers.
