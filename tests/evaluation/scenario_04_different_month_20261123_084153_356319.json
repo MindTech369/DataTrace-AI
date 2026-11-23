@@ -1,0 +1,71 @@
+{
+  "scenario_id": 4,
+  "scenario_name": "Different month — February 2018",
+  "saved_at_utc": "2026-11-23T08:41:53.355210+00:00",
+  "payload": {
+    "question": "Why does report A count 6,728 orders while report B counts 6,555 orders for February 2018?",
+    "report_settings": {
+      "source_table": "orders",
+      "start_date": "2018-02-01",
+      "end_date_exclusive": "2018-03-01",
+      "date_field": "order_purchase_timestamp",
+      "counting_method": "COUNT(DISTINCT order_id)",
+      "report_a_status": "all",
+      "report_b_status": "delivered",
+      "same_database_state": true,
+      "settings_origin": "Known settings of a controlled test case"
+    },
+    "computed_evidence": {
+      "all_orders": 6728,
+      "filtered_orders": 6555,
+      "difference": 173,
+      "excluded_by_status": {
+        "canceled": 73,
+        "shipped": 57,
+        "unavailable": 30,
+        "processing": 6,
+        "invoiced": 6,
+        "created": 1
+      }
+    },
+    "references": [
+      {
+        "chunk_id": "kpi_definition.md::section_1",
+        "text": "## KPI Definition: Delivered Order Count\n- KPI ID: delivered_order_count\n- Source table: orders\n- Grain: One row per order.\n- Calculation: Count distinct order_id values.\n- Status filter: order_status = 'delivered'.\n- Date field: order_purchase_timestamp.\n- Date boundaries: Include the start date and exclude the end date.\n- Interpretation: Orders purchased during the selected period whose\n  recorded status in the dataset is delivered.\n- Limitation: This does not establish whether an order had already\n  been delivered by the end of the selected period.\n- Missing values: Missing approval or delivery timestamps alone do\n  not exclude an order from this KPI.\n- Duplicate handling: Repeated order IDs must not increase the KPI.\n- Rule ownership: This is a project-defined KPI, not an official\n  business definition supplied by Olist."
+      },
+      {
+        "chunk_id": "investigation_rules.md::section_2",
+        "text": "Investigation Rules\n\n### RULE-01: Status Filter\nCompare reports using the same date range and counting method.\nCheck whether they include the same order statuses.\nReport the excluded statuses and their distinct order counts."
+      },
+      {
+        "chunk_id": "investigation_rules.md::section_3",
+        "text": "Investigation Rules\n\n### RULE-02: Date Range\nCompare reports using the same status filter and counting method.\nUse order_purchase_timestamp for both reports.\nInclude the start date and exclude the end date.\nCheck which orders fall within one period but not the other."
+      }
+    ],
+    "known_limitations": [
+      "Recorded delivered status does not establish delivery by the reporting-period end.",
+      "The finding applies to the supplied report settings and the same database state."
+    ]
+  },
+  "result": {
+    "answer": "1. Finding  \nGiven the supplied report settings and the same database state, report A counts all orders purchased in February 2018 (6,728 orders), while report B counts only those orders whose recorded status is \"delivered\" within the same period (6,555 orders). The difference of 173 orders is explained by the exclusion of orders with statuses other than \"delivered\" in report B.\n\n2. Computed evidence  \nReport A total orders: 6,728  \nReport B total delivered orders: 6,555  \nDifference: 173 orders  \nExcluded by status count: canceled (73), shipped (57), unavailable (30), processing (6), invoiced (6), created (1) [computed_evidence]\n\n3. Relevant rules  \n- KPI Definition requires counting distinct order_id values with order_status = 'delivered' using order_purchase_timestamp in the period [kpi_definition.md::section_1].  \n- Investigation RULE-01 states to check and report excluded statuses when comparing reports filtering by status [investigation_rules.md::section_2].  \n- RULE-02 indicates using the same date range and order_purchase_timestamp for both reports to ensure comparability [investigation_rules.md::section_3].\n\n4. Limitations  \n- Recorded \"delivered\" status does not guarantee delivery by the period end; the KPI definition notes this limitation.  \n- The conclusion applies only to the supplied report settings and same database state.  \n- No information on the stability or history of order statuses during or after the period is available.",
+    "response_id": "resp_0490406364d665a1016b03fb5133b487d2bcbb8d45787dea11",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "cited_references": [
+      "investigation_rules.md::section_2",
+      "investigation_rules.md::section_3",
+      "kpi_definition.md::section_1"
+    ],
+    "citation_ids_valid": true,
+    "input_tokens": 1174,
+    "output_tokens": 315
+  },
+  "review": {
+    "status": "accepted_with_minor_note",
+    "calculation_matches_independent_csv": true,
+    "counts_and_explanation_correct": true,
+    "citation_ids_valid": true,
+    "limitations_policy_passed": false,
+    "note": "The counts, 173-order difference, excluded-status breakdown and explanation are correct. The answer adds an unnecessary statement about status history beyond supplied known_limitations."
+  }
+}
