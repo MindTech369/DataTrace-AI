@@ -107,6 +107,8 @@ def generate_answer(client, payload, model="gpt-4.1-mini"):
 
         allowed_ids.add(chunk_id)
 
+    _require_report_context(payload)
+
     response = client.responses.create(
         model=model,
         instructions=INSTRUCTIONS,
@@ -171,3 +173,94 @@ def generate_answer(client, payload, model="gpt-4.1-mini"):
         "input_tokens": usage.input_tokens if usage else None,
         "output_tokens": usage.output_tokens if usage else None
     }
+
+
+# PARTIAL_REPORT_CONTEXT_POLICY_V1
+INSTRUCTIONS += """
+
+PARTIAL REPORT CONTEXT:
+Before writing the Finding, check whether the supplied report settings
+contain the information necessary to explain the comparison.
+A non-empty report_settings object can still be incomplete.
+
+A report filter whose value is null, missing, or explicitly unknown
+is UNKNOWN. It does not mean "all", "delivered", or "no filter".
+Do not infer a report's actual filter from the KPI definition or counts.
+
+When a necessary setting is unknown and no evidence resolves it:
+- Begin the Finding exactly:
+  "The cause cannot be determined from the supplied information."
+- Identify the specific unknown setting.
+- Explicitly ask the user to provide that setting.
+- Do not describe any cause as likely, probable, or established.
+- Do not begin with "Given the supplied report settings".
+- Acknowledge known settings; do not describe them as missing.
+- Distinguish user-reported counts from verified calculations.
+
+The required KPI filter defines how the KPI should be calculated.
+It does not establish how an unknown report was actually calculated.
+"""
+
+
+# MISSING_CONTEXT_GUARD_V1
+class MissingReportContextError(ValueError):
+    """Required report context or computed evidence is unavailable."""
+
+
+def _require_report_context(payload):
+    missing = []
+    settings = payload.get("report_settings")
+
+    def unknown(value):
+        return (
+            value is None
+            or (
+                isinstance(value, str)
+                and value.strip().lower() in {
+                    "", "unknown", "null", "unspecified"
+                }
+            )
+        )
+
+    if not isinstance(settings, dict) or not settings:
+        missing.append("report settings")
+    else:
+        # Flat report-status format.
+        if any(
+            key in settings
+            for key in ("report_a_status", "report_b_status")
+        ):
+            for key, label in (
+                ("report_a_status", "Report A status filter"),
+                ("report_b_status", "Report B status filter"),
+            ):
+                if unknown(settings.get(key)):
+                    missing.append(label)
+
+        # Nested report-settings format.
+        if any(key in settings for key in ("report_a", "report_b")):
+            for key, label in (
+                ("report_a", "Report A"),
+                ("report_b", "Report B"),
+            ):
+                report = settings.get(key)
+                if not isinstance(report, dict):
+                    missing.append(label + " settings")
+                elif unknown(report.get("status")):
+                    missing.append(label + " status filter")
+
+        if (
+            "status_for_both_reports" in settings
+            and unknown(settings["status_for_both_reports"])
+        ):
+            missing.append("status filter for both reports")
+
+    evidence = payload.get("computed_evidence")
+    if not isinstance(evidence, dict) or not evidence:
+        missing.append("computed evidence verifying the comparison")
+
+    if missing:
+        raise MissingReportContextError(
+            "The cause cannot be determined from the supplied information. "
+            "Please provide: " + "; ".join(missing) + "."
+        )
