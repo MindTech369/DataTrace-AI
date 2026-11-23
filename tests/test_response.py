@@ -45,6 +45,20 @@ CASES = [
             {"name": "check_duplicates", "args": {"table_name": "orders"}},
         ],
     },
+        {
+        "name": "3. One check fails, one succeeds (expected: sufficient)",
+        "question": "Why do January 2018 order counts differ between all statuses and delivered?",
+        "intent": {
+            "kpi": "delivered_order_count",
+            "report_a": {"value": 7269, "status": "all", **JAN},
+            "report_b": {"value": 7069, "status": "delivered", **JAN},
+        },
+        "checks": [
+            {"name": "check_status_filter",
+             "args": {"start_date": "2018-01-01", "end_date": "2018-02-01", "status": "delivered"}},
+            {"name": "check_duplicates", "args": {"table_name": "customers"}},
+        ],
+    },
 ]
 
 for case in CASES:
