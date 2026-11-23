@@ -67,5 +67,38 @@ Rules:
 - If the settings look the same but the values differ, or if assumptions were made, call check_date_range and check_duplicates to test them.
 - Use only dates and statuses from the investigation details. Never invent them.
 - Use the table 'orders' for check_duplicates unless the details say otherwise.
+- If previous_tool_results exist, do not repeat a check with the same arguments. Choose a different check that could explain the remaining difference.
 - You may call more than one check. Only call the checks; do not explain.
 """
+
+
+# 4. Evidence Reasoning + Final Response
+
+RESPONSE_PROMPT = """Write the result of a KPI discrepancy investigation.
+
+What the user reported (extracted from their request):
+{intent}
+
+KPI rules from the knowledge base:
+<documents>
+{rag_context}
+</documents>
+
+Results of the read-only data checks:
+{tool_results}
+
+How to judge the evidence:
+- A cause is confirmed only if the computed numbers reproduce BOTH reported values and their difference.
+- If the computed numbers reproduce only one report, say which report matches the KPI definition and that the other value could not be reproduced.
+- If a check failed, no check was run, or the numbers do not match, the evidence is insufficient.
+- Use "more_checks_needed" only if another available check (check_status_filter, check_date_range, check_duplicates) could explain the difference and has not been run yet.
+
+How to write the final response:
+- Use only numbers that appear in the reported values or the check results. Never invent or calculate new numbers.
+- Refer to the rule IDs or document sections you relied on, for example RULE-01.
+- Use these four short sections: Checks performed, Evidence, Most likely cause, Limitations.
+- Start each section on a new line with its name in bold, for example **Evidence:**.
+- Start each section on a new line with its name in bold, for example **Evidence:**.
+- If the evidence is insufficient, say so clearly and state what information is needed.
+"""
+
