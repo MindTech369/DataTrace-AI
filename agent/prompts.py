@@ -74,7 +74,7 @@ Rules:
 
 # 4. Evidence Reasoning + Final Response
 
-RESPONSE_PROMPT = """Write the result of a KPI discrepancy investigation.
+EVIDENCE_PROMPT = """Judge the evidence from a KPI discrepancy investigation.
 
 What the user reported (extracted from their request):
 {intent}
@@ -93,14 +93,35 @@ How to judge the evidence:
 - If the computed numbers reproduce only one report, say which report matches the KPI definition and that the other value could not be reproduced.
 - Use "more_checks_needed" only if an available check that has not been run yet (check_status_filter, check_date_range, check_duplicates) could explain the difference.
 - Use "insufficient" when the available evidence cannot establish the cause and no relevant check remains.
-- Report failed checks under Limitations, without discarding the evidence from successful checks.
 
-How to write the final response:
-- Use only numbers that appear in the reported values or the check results. Never invent or calculate new numbers.
-- Refer to the rule IDs or document sections you relied on, for example RULE-01.
-- Use these four short sections: Checks performed, Evidence, Most likely cause, Limitations.
-- Start each section on a new line with its name in bold, for example **Evidence:**.
-- Start each section on a new line with its name in bold, for example **Evidence:**.
-- If the evidence is insufficient, say so clearly and state what information is needed.
+Only judge the evidence. Do not write the report.
 """
 
+
+REPORT_PROMPT = """Write the final report of a KPI discrepancy investigation for the user.
+
+What the user reported (extracted from their request):
+{intent}
+
+KPI rules from the knowledge base:
+<documents>
+{rag_context}
+</documents>
+
+Results of the read-only data checks:
+{tool_results}
+
+Evidence judgement (already decided; do not change it):
+{evaluation}
+
+Why the investigation stopped: {stop_reason}
+
+How to write the report:
+- Follow the evidence judgement exactly. Confirm a cause only if evidence_status is "sufficient".
+- If the investigation stopped because of "max_attempts_reached", say that it stopped after the maximum of 3 investigation attempts while more checks could still help, and that the cause is not confirmed.
+- Use only numbers that appear in the reported values or the check results. Never invent or calculate new numbers.
+- Refer to the rule IDs or document sections you relied on, for example RULE-01.
+- Use these four sections: Checks performed, Evidence, Most likely cause, Limitations.
+- Report failed checks under Limitations, without discarding the evidence from successful checks.
+- If the evidence is insufficient, say so clearly and state what information is needed.
+"""

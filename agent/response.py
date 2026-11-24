@@ -1,28 +1,35 @@
 """Evidence Reasoning and Final Response Generation."""
 
 import json
+import re
 from typing import Literal, Optional
 
 from langchain_core.messages import SystemMessage, HumanMessage
 from pydantic import BaseModel, Field
 
 from agent.llm import get_llm
-from agent.prompts import SYSTEM_PROMPT, RESPONSE_PROMPT
-import re
+from agent.prompts import SYSTEM_PROMPT, EVIDENCE_PROMPT, REPORT_PROMPT
+
+SECTIONS = ["Checks performed", "Evidence", "Most likely cause", "Limitations"]
 
 
-class InvestigationResult(BaseModel):
+class EvidenceEvaluation(BaseModel):
     evidence_status: Literal["sufficient", "insufficient", "more_checks_needed"] = Field(
         description="Whether the evidence confirms the cause")
     most_likely_cause: Optional[str] = Field(
         None, description="Short name of the cause, or empty if not confirmed")
     rules_used: list[str] = Field(
         default_factory=list, description="Rule IDs or document sections used, e.g. RULE-01")
-    final_response: str = Field(
-        description="The report for the user, with the four sections")
+    reasoning: str = Field(
+        description="One or two sentences explaining the judgement")
 
 
-SECTIONS = ["Checks performed", "Evidence", "Most likely cause", "Limitations"]
+def _inputs(intent: dict, rag_context: str, tool_results: list[dict]) -> dict:
+    return {
+        "intent": json.dumps(intent, indent=2),
+        "rag_context": rag_context,
+        "tool_results": json.dumps(tool_results, indent=2, default=str),
+    }
 
 
 def _format_sections(text: str) -> str:
@@ -32,16 +39,24 @@ def _format_sections(text: str) -> str:
     return text.strip()
 
 
-def write_response(intent: dict, rag_context: str, tool_results: list[dict]) -> InvestigationResult:
-    """Judge the evidence and write the final report for the user."""
-    llm = get_llm().with_structured_output(InvestigationResult)
-    result = llm.invoke([
+def evaluate_evidence(intent: dict, rag_context: str, tool_results: list[dict]) -> EvidenceEvaluation:
+    """Judge whether the evidence explains the discrepancy. Does not write the report."""
+    llm = get_llm().with_structured_output(EvidenceEvaluation)
+    return llm.invoke([
         SystemMessage(content=SYSTEM_PROMPT),
-        HumanMessage(content=RESPONSE_PROMPT.format(
-            intent=json.dumps(intent, indent=2),
-            rag_context=rag_context,
-            tool_results=json.dumps(tool_results, indent=2, default=str),
+        HumanMessage(content=EVIDENCE_PROMPT.format(**_inputs(intent, rag_context, tool_results))),
+    ])
+
+
+def write_response(intent: dict, rag_context: str, tool_results: list[dict],
+                   evaluation: dict, stop_reason: str = "completed") -> str:
+    """Write the final report, using the evidence judgement and the reason the investigation stopped."""
+    reply = get_llm().invoke([
+        SystemMessage(content=SYSTEM_PROMPT),
+        HumanMessage(content=REPORT_PROMPT.format(
+            **_inputs(intent, rag_context, tool_results),
+            evaluation=json.dumps(evaluation, indent=2),
+            stop_reason=stop_reason,
         )),
     ])
-    result.final_response = _format_sections(result.final_response)
-    return result
+    return _format_sections(reply.text)
