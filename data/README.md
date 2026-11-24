@@ -1,56 +1,71 @@
 # Data
 
-This folder contains data used to investigate report-count
+This folder contains the data used to investigate report-count
 discrepancies in DataTrace AI.
 
-## SQLite database
+## Files
 
-The database file is datatrace.db.
+- datatrace.db: SQLite database used by the investigation tools.
+- olist_orders_dataset.csv: Original CSV used for independent
+  reference calculations with Pandas.
 
-It contains two tables:
+## Database tables
 
 ### orders
 
-Original order records from the Olist Brazilian
-E-Commerce dataset.
+Original order records from the Olist Brazilian E-Commerce dataset.
 
 - 99,441 rows.
-- One row per order in the inspected dataset.
-- No duplicate or missing order IDs were found.
+- No duplicate or missing order IDs were found in the inspected data.
 - Some approval and delivery timestamps are missing.
-- Purchase timestamps are used for reporting periods.
+- Reporting periods use order_purchase_timestamp.
 
 ### orders_duplicate_test
 
-A separate synthetic table created for duplicate testing.
+A separate synthetic table retained from earlier duplicate testing.
 
-- Contains January 2018 orders with recorded status delivered,
-  plus 10 copied rows.
+- January 2018 orders with recorded status delivered, plus 10 copies.
 - Total rows: 7,079.
-- Unique order IDs: 7,069.
+- Distinct order IDs: 7,069.
 - Extra duplicate rows: 10.
 
 This table must not be used for normal KPI reporting.
 The original orders table was not modified to add duplicates.
 
-## Usage
+## Current evaluation fixtures
 
-- Open the database using a read-only SQLite connection.
-- Investigation functions are provided in tools/data_tools.py.
-- KPI definitions and investigation rules are maintained
-  in rag/knowledge_base/.
+The current evaluation creates separate temporary in-memory
+databases for scenarios 3 and 8:
+
+- Scenario 3: 7,079 rows, 7,069 distinct IDs, 10 extra rows.
+- Scenario 8: 7,094 rows, 7,069 distinct IDs, 25 extra rows.
+
+These fixtures do not modify datatrace.db.
+
+## Usage and KPI rules
+
+- Access the original database through a read-only connection.
+- Original SQL functions are in tools/data_tools.py.
+- The bounded comparison service is in tools/investigation.py.
+- KPI definitions and investigation rules are in rag/knowledge_base/.
 - Count distinct order IDs for the delivered-order KPI.
-- Include the start date and exclude the end date.
+- Filter on recorded order_status = 'delivered'.
+- Use purchase timestamps, including the start date and excluding
+  the end date.
 
-Recorded delivered status does not establish whether an
-order was delivered by the reporting-period end.
+Recorded delivered status does not establish whether delivery
+occurred by the reporting-period end.
 
-## Integration status
+## Validation
 
-datatrace.db is available in the data/ folder.
+In the tested local handoff copy, SQLite and CSV matched in order ID,
+recorded status, and purchase timestamp. Independent CSV calculations
+confirmed the scenario reference counts.
 
-Read-only database access and the January status-filter
-baseline passed on a downloaded copy of the team repository.
+January baseline: 7,269 all-status orders, 7,069 delivered orders,
+and a difference of 200.
 
-The example returned 7,269 total orders, 7,069 delivered
-orders, and a difference of 200.
+Run py evaluate.py from the repository root to verify the downloaded
+repository copy. This performs offline checks without OpenAI requests.
+
+See tests/README.md for evaluation results and integration limitations.
