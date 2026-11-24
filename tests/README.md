@@ -1,113 +1,113 @@
 # Tests and Evaluation
 
-This folder documents validation of the SQL/Python investigation
-tools, knowledge retrieval, and RAG explanations.
+This folder documents validation of the data investigation tools,
+knowledge retrieval, model contracts, and controlled explanations.
 
-## Checks performed
+SQL calculates the evidence, the retriever selects relevant rules,
+and controlled rendering produces the final explanation. Optional
+model JSON is validated against the computed facts and required
+reference IDs before rendering.
 
-- Input validation for dates, order statuses, and table names.
-- SQL calculations checked against independent Pandas calculations
-  where applicable.
-- Knowledge loading and retrieval of relevant investigation rules.
-- Citation-ID validation and manual review of generated answers.
-- Setup and evidence-preview execution.
-- Pre-generation checks for missing report context and evidence.
+## Eight controlled scenarios
 
-## Eight-scenario evaluation
-
-| # | Scenario | Expected result | Recorded outcome |
+| # | Scenario | Verified reference | Reviewed outcome |
 |---|---|---|---|
-| 1 | Status filter | 7,269 vs. 7,069 orders; difference: 200. | Accepted for this case. |
-| 2 | Date boundary | 7,069 vs. 6,818 delivered orders; difference: 251. | Accepted for this case. |
-| 3 | Duplicate records | 7,079 rows vs. 7,069 distinct IDs; 10 extra rows. | Accepted with a minor note about an unnecessary limitation. |
-| 4 | Different month | February: 6,728 vs. 6,555 orders; difference: 173. | Accepted with a minor note about unsupported status-history commentary. |
-| 5 | Combined causes | Difference: 451 = 200 non-delivered orders + 251 delivered orders purchased on January 31, without overlap. | Correct explanation; exceeded the word limit and used “independence” instead of “non-overlap.” |
-| 6 | No discrepancy | 7,069 vs. 7,069 orders; difference: zero. | Accepted with a minor note about individual rule citations. |
-| 7 | Missing report context | Request report B's unknown status filter without inferring a cause. | Two model attempts failed. Subsequent deterministic guard checks passed. |
-| 8 | Different duplicate count | 7,094 rows vs. 7,069 distinct IDs; 25 extra rows; KPI unchanged. | Correct explanation, accepted after an explicit citation correction. The raw response failed citation validation. |
+| 1 | Status filter | 7,269 − 7,069 = 200 | Calculation, retrieval, live model contract and rendered explanation accepted for this case. |
+| 2 | Date boundary | 7,069 − 6,818 = 251 | Calculation, retrieval, live model contract and rendered explanation accepted for this case. |
+| 3 | 10 duplicate rows | 7,079 rows; 7,069 distinct IDs; 10 extra rows | Synthetic-fixture calculation, retrieval, live model contract and rendered explanation accepted for this case. |
+| 4 | Different month | February: 6,728 − 6,555 = 173 | Calculation, retrieval, live model contract and rendered explanation accepted for this case. |
+| 5 | Combined causes | 7,269 − 6,818 = 200 + 251 = 451 | Disjoint contributions verified; retrieval, live model contract and rendered explanation accepted for this case. |
+| 6 | No discrepancy | 7,069 = 7,069; difference zero | Matching counts and selected IDs verified; retrieval, live model contract and rendered explanation accepted for this case. |
+| 7 | Missing report context | Unknown Report B status requires clarification | Guard correctly requested the missing filter without a model call. |
+| 8 | 25 duplicate rows | 7,094 rows; 7,069 distinct IDs; 25 extra rows | Synthetic-fixture calculation, retrieval, live model contract and rendered explanation accepted for this case. |
 
-These are controlled component-level evaluations, not eight
-unqualified RAG passes or a complete end-to-end agent evaluation.
+Independent reference results were calculated from the original CSV
+with Pandas. SQLite and CSV values matched in order ID, recorded
+status, and purchase timestamp.
 
-The earlier insufficient-information test omitted all report
-settings and computed evidence. Scenario 7 is a separate test
-with partial report settings and an unknown report B status filter.
+Synthetic duplicate fixtures existed only in temporary in-memory
+databases. The original database was not modified.
 
-## Improvements and observed failures
+The combined contributions are disjoint under the specified
+status-first decomposition. This does not establish statistical
+independence or imply that arbitrary filters never overlap.
 
-### Missing-context guard
+## Repeatable offline checks
 
-Scenario 7 exposed unsupported causal claims despite prompt
-instructions. A prompt revision did not resolve the failure.
+Run these commands from the repository root:
 
-A deterministic check was added to rag_answer.py before the
-model request. It raises MissingReportContextError when tested
-required status-filter context or computed evidence is missing.
+```powershell
+py -m unittest discover -s tests -p "test_*.py" -v
+py evaluate.py
+```
 
-Recorded checks confirmed that:
+These commands do not send OpenAI requests.
 
-- The incomplete scenario 7 input was blocked before an API call.
-- An unknown report filter was blocked even when evidence was present.
-- Missing evidence was blocked with otherwise complete report settings.
-- Complete scenarios 4–6 reached the API boundary using a test client,
-  without sending actual API requests.
+Automated tests cover incorrect numerical contributions, unsupported
+citations, additional model prose, missing filters, conflicting counts,
+invalid timestamps, conflicting duplicated IDs, knowledge changes,
+bounded repairs, exact typed values, and unchanged source data.
 
-These results establish the tested guard behavior, not improved
-model reasoning or comprehensive input-schema validation.
+Model-path unit tests use a simulated client. Their results are
+separate from the live API evaluation.
 
-Calling applications must catch MissingReportContextError and
-present the clarification request to the user.
+## Final verification — 24 November 2026
 
-### Scenario 8 citation correction
+The handoff version passed 32 automated tests on the developer's
+Windows environment. After correcting database connection cleanup,
+the tests and offline evaluation completed without the previously
+observed ResourceWarning messages.
 
-The original answer used the unsupported alias [RULE-03] alongside
-the correct supplied chunk ID.
+In the successful live evaluation run, seven complete scenarios
+passed model-contract validation on their first attempt within
+that run. Scenario 7 requested missing context without calling
+the model.
 
-The redundant alias was removed through an explicit post-generation
-edit. The original answer and corrected version were both preserved.
+The saved final explanations were reviewed by the assistant for
+numerical accuracy, consistency with the recorded evidence,
+relevant citations, and appropriate limitations. They were accepted
+for these controlled cases.
 
-This was not an automatic citation-repair feature or an unmodified
-model response passing validation.
+A minor wording clarification was recorded: “Both ends are excluded”
+refers to the end dates of the two reporting periods. Both periods
+include their start date and exclude their end date.
 
-## Saved evaluation records
+Evaluation record:
+`evaluation/current/evaluation_20261124_064700_761370.json`
 
-The evaluation/ folder contains:
+Review record:
+`evaluation/current/final_handoff_review_20261124_065656_671318.json`
 
-- rag_review_*.json: original four-case reviews.
-- scenario_04_*.json through scenario_08_*.json: extended evaluations,
-  including failed attempts, guard checks, and documented corrections.
-- eight_scenario_summary.csv: consolidated scenario summary.
-- eight_scenario_summary.json: consolidated summary with scope notes.
+The earlier failed run remains preserved separately. Historical
+failures are not reclassified as successful results.
 
-Use the consolidated summary to locate the records used for each
-scenario. Earlier reports and failed attempts are retained for comparison.
+## Saved reports
 
-Saved JSON records are evidence snapshots, not executable tests.
+- `evaluation/history/`: historical mixed-version evaluations,
+  including failures and documented manual corrections.
+- `evaluation/current/`: timestamped evaluations and reviews
+  of the current handoff implementation.
+- `rag_final_evaluation.ipynb`: the supported evaluation notebook.
 
-Other team evaluation files, including prompt-injection results,
-have a separate scope and are not included in the eight-scenario summary.
+Saved JSON records are evidence of recorded runs, not executable
+tests. Keep each evaluation's version and source fingerprints.
 
-## Limitations
+## Limitations and integration status
 
-- Results cover controlled cases, not every possible question.
-- Valid citation IDs do not prove that every claim is supported.
-- Generated answers may vary between requests.
-- Evaluations span different prompt and code versions.
-- Earlier model cases were not all rerun after the scenario 7 changes.
-- Guard checks cover specific missing-context conditions.
-- Synthetic duplicates were confined to separate test tables/databases.
-- The original orders table and KPI definition were unchanged.
-- These checks do not establish full-system correctness.
+These results cover eight controlled workflows, not eight
+unrestricted model-generated answers.
 
-## Integration status
+The final explanation is produced by controlled evidence rendering.
+The model returns structured data checked against supplied computed
+facts and required reference IDs. This checks agreement with those
+facts; it is not an independent verification of source truth.
 
-Before the latest changes, check_setup.py and the preview mode of
-run_example.py passed on a downloaded copy of the team repository
-using the developer's existing Python environment.
+Retrieval coverage does not establish general retrieval precision.
+Correctness remains conditional on source data and explicit report
+settings. Unsupported comparisons may be refused.
 
-The extended scenario evaluations and guard checks were performed
-in the standalone local project.
+Recorded delivered status does not establish that delivery occurred
+by the reporting-period end.
 
-Verification of the latest changes in the team repository remains
-pending. Testing in another team member's environment and end-to-end
-agent/interface testing are not established by these records.
+Verification on another team member's environment and end-to-end
+integration with the agent and interface remain pending.
