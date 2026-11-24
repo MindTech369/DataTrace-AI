@@ -21,7 +21,7 @@ def evidence_router(state: AgentState) -> str:
     if status == "more_checks_needed":
         if attempts < MAX_ATTEMPTS:
             return "more_checks_needed"
-        return "insufficient"
+        return "max_attempts_reached"
 
     if status == "sufficient":
         return "sufficient"

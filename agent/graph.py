@@ -56,9 +56,9 @@ builder.add_conditional_edges(
         "more_checks_needed": "investigation_planning",
         "sufficient": "final_response",
         "insufficient": "final_response",
+        "max_attempts_reached": "final_response",
     },
 )
-
 builder.add_edge("final_response", "workflow_completion")
 builder.add_edge("workflow_completion", END)
 graph = builder.compile()
