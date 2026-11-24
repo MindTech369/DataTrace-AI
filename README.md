@@ -140,9 +140,6 @@ Older notebooks are historical experiments, not setup instructions.
 
 ## Validation Status — 24 November 2026
 
-استبدلي الفقرة كاملة بهذا النص:
-
-```markdown
 The local handoff implementation passed 32 automated tests and all
 eight offline scenario checks on the developer's Windows environment
 using Python 3.13.
@@ -177,7 +174,7 @@ are not eight unrestricted model-answer passes.
 
 Verification on another team member's environment and end-to-end
 integration with the agent and interface remain pending.
-```
+
 
 ## Evaluation Scenarios
 
