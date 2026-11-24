@@ -1,0 +1,7 @@
+{
+  "python": "3.12.14",
+  "platform": "Linux",
+  "pandas": "2.2.3",
+  "scikit-learn": "1.8.0",
+  "live_openai_calls": 0
+}
