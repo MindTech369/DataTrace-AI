@@ -1,73 +1,14 @@
 # Data Analysis Tools
 
-Predefined SQL and Python tools for investigating differences
-between report counts.
+`data_tools.py` is the original predefined SQL-tool implementation, preserved.
+It counts distinct orders, compares statuses/date ranges and examines duplicates.
 
-## Implementation
+`investigation.py` adds a bounded comparison service: explicit report settings,
+one read-only SELECT snapshot, validation of IDs/statuses/timestamps, and
+membership-set checks. It returns computed facts, not model prose. It refuses
+conflicting repeated IDs and unsupported comparisons. See `docs/INTEGRATION.md`.
 
-data_tools.py contains the calculation and investigation
-functions. SQL queries are executed through a supplied
-SQLite connection using Pandas.
-
-These tools return computed evidence; they do not generate
-the natural-language RAG answer.
-
-## Functions
-
-- validate_inputs:
-  Validates date formats, date order, and supported statuses.
-
-- count_orders_sql:
-  Counts distinct order IDs within a purchase-date range,
-  with an optional status filter.
-
-- check_status_filter_sql:
-  Compares all orders with orders matching a selected status.
-  Returns the excluded statuses and their distinct counts.
-
-- check_date_range_sql:
-  Compares two purchase-date ranges using the same status
-  filter and distinct-order counting method.
-
-- check_duplicates_sql:
-  Reports total rows, unique order IDs, extra duplicate rows,
-  and repeated order IDs for an allowed table.
-
-## Counting rules
-
-- Use order_purchase_timestamp.
-- Include the start date and exclude the end date.
-- Count distinct order_id values for the delivered-order KPI.
-- Use recorded order_status = 'delivered' for that KPI.
-- Recorded delivered status does not prove delivery occurred
-  by the reporting-period end.
-
-## Input and database handling
-
-- Date and status values are passed as SQL parameters.
-- Table names are restricted to orders and orders_duplicate_test.
-- The functions execute SELECT queries.
-- The caller must supply a read-only database connection.
-
-## Local validation results
-
-- January 2018: 7,269 total orders and 7,069 delivered orders.
-- Status-filter difference: 200 orders.
-- Excluding January 31: 251 fewer delivered orders.
-- Synthetic duplicate table: 10 extra rows.
-- Original orders table: no duplicate order IDs found.
-- Invalid dates, unsupported statuses, and unsupported
-  table names were rejected.
-
-The duplicate table is synthetic and is for testing only.
-
-## Integration status
-
-Tool imports, database access, and the January status-filter
-baseline passed on a downloaded copy of the team repository.
-
-The example returned 7,269 total orders, 7,069 delivered
-orders, and a difference of 200.
-
-Other tool checks were completed previously in the standalone
-project. Full-system integration testing remains pending.
+Use `open_read_only(path)` for the original database. Test fixtures are in-memory
+and made query-only before investigation. Date ranges include start and exclude
+end. The KPI counts distinct IDs whose recorded status is delivered, using
+purchase timestamps. Delivery by period-end is not established.
