@@ -4,6 +4,7 @@ from pathlib import Path
 from rag.retrieval import KnowledgeRetriever
 from agent.intent import understand_request
 from agent.planning import plan_investigation, run_checks
+from agent.response import write_response
 
 def input_validation_node(state: AgentState) -> dict:
 
@@ -98,7 +99,11 @@ def investigation_planning_node(state: AgentState) -> dict:
 
     intent = {
         **intent,
-        "kpi": state.get("identified_kpi") or intent.get("kpi"),
+        "kpi": (
+    state.get("identified_kpi")
+    if state.get("identified_kpi") != "Unknown"
+    else None
+),
         "previous_tool_results": state.get("tool_results", [])
     }
 
@@ -147,12 +152,20 @@ def tool_execution_node(state: AgentState) -> dict:
 
 def evidence_verification_node(state: AgentState) -> dict:
     """
-    Verify whether the investigation results provide sufficient evidence.
+    Verify evidence and generate the investigation report.
     """
 
-    # Evidence verification logic will be added later.
+    result = write_response(
+        intent=state.get("report_settings", {}),
+        rag_context=state.get("rag_context", ""),
+        tool_results=state.get("tool_results", []),
+    )
+
     return {
-        "evidence_status": ""
+        "evidence_status": result.evidence_status,
+        "most_likely_cause": result.most_likely_cause,
+        "rules_used": result.rules_used,
+        "final_response": result.final_response,
     }
 
 
@@ -160,32 +173,52 @@ def evidence_verification_node(state: AgentState) -> dict:
 
 
 def final_response_node(state: AgentState) -> dict:
-    """
-    Generate the final investigation report for the user.
-    """
+    stop_reason = None
 
-    # LLM integration and response generation will be added later.
+    if (
+        state.get("evidence_status") == "more_checks_needed"
+        and state.get("investigation_attempts", 0) >= 3
+    ):
+        stop_reason = "max_attempts_reached"
+
     return {
-        "final_response": ""
+        "investigation_stop_reason": stop_reason,
+        "final_response": state.get("final_response", "")
     }
+
 
 
 
 
 def request_clarification_node(state: AgentState) -> dict:
-    """Generate a message asking the user to provide missing information."""
+    """Generate a clear message asking the user for missing information."""
 
     missing_fields = state.get("validation_errors", [])
 
+    field_names = {
+        "user_problem": "Description of the problem",
+        "report_a": "Report A",
+        "report_b": "Report B",
+        "data_source": "Data source"
+    }
+
+    missing_details = [
+        f"- {field_names.get(field, field)}"
+        for field in missing_fields
+    ]
+
     message = (
-        f"The following required information is missing: "
-        f"{', '.join(missing_fields)}. "
-        "Please provide the missing information so the investigation can continue."
+        "Your request is missing some required information.\n\n"
+        "Please provide the following details:\n"
+        + "\n".join(missing_details)
+        + "\n\nOnce you provide the missing information, "
+        "you can submit your request again."
     )
 
     return {
         "clarification_message": message
     }
+
     
     
     
@@ -212,6 +245,5 @@ def workflow_completion_node(state: AgentState) -> dict:
     return {
         "execution_status": "completed"
     }
-    
     
     

@@ -1,6 +1,5 @@
 
-from typing import TypedDict
-
+from typing import TypedDict, Optional
 
 class AgentState(TypedDict, total=False):
     # User Inputs
@@ -25,12 +24,15 @@ class AgentState(TypedDict, total=False):
     investigation_plan: list[dict]
     selected_tools: list[str]
     investigation_attempts: int
+    investigation_stop_reason: Optional[str]
 
     # Tool Execution
     tool_results: list[dict]
 
     # Evidence Verification
     evidence_status: str
+    most_likely_cause: Optional[str]
+    rules_used: list[str]
 
     # Final Response
     final_response: str
