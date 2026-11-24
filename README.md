@@ -140,6 +140,9 @@ Older notebooks are historical experiments, not setup instructions.
 
 ## Validation Status — 24 November 2026
 
+استبدلي الفقرة كاملة بهذا النص:
+
+```markdown
 The local handoff implementation passed 32 automated tests and all
 eight offline scenario checks on the developer's Windows environment
 using Python 3.13.
@@ -153,16 +156,28 @@ In the successful live evaluation run:
 - Seven complete scenarios passed model-contract validation.
 - Scenario 7 correctly requested the unknown report status filter
   without a model call.
-- The assistant reviewed the saved controlled explanations and accepted
-  them for these specific cases, with a minor date-boundary wording note.
+- The assistant reviewed the saved controlled explanations and
+  accepted them for these specific cases, with a minor date-boundary
+  wording note.
 - Earlier failed attempts remain preserved separately.
 
-These results describe the tested local handoff copy. Verification of
-the assembled repository branch and another team member's environment
-remains pending. They are not eight unrestricted model-answer passes.
+The downloaded asayl-rag-handoff repository branch subsequently passed
+the setup check, all 32 handoff tests, and all eight offline scenario
+checks on the developer's Windows environment.
 
-End-to-end integration of this updated component with the agent and
-interface also remains pending.
+Branch evaluation record:
+tests/evaluation/current/evaluation_20261124_082323_288949.json
+
+No OpenAI requests were sent during this branch verification.
+The earlier successful live model-contract evaluation remains a
+separate recorded run.
+
+Final explanations use controlled evidence rendering. These results
+are not eight unrestricted model-answer passes.
+
+Verification on another team member's environment and end-to-end
+integration with the agent and interface remain pending.
+```
 
 ## Evaluation Scenarios
 
