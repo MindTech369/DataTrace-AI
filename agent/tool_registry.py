@@ -10,7 +10,7 @@ from tools.data_tools import (
     check_date_range_sql,
     check_duplicates_sql,
 )
-from typing import Optional
+from typing import Literal, Optional
 from tools.investigation import (
     open_read_only, MissingContext, UnsupportedComparison, EvidenceConflict,
 )
@@ -55,19 +55,21 @@ def check_duplicates(table_name: str = "orders") -> dict:
     with _connect() as conn:
         return check_duplicates_sql(conn, table_name)
 
+Method = Literal["COUNT(*)", "COUNT(DISTINCT order_id)"]
+Table = Literal["orders", "orders_duplicate_test"]
 @tool
 def verify_discrepancy(
     question: str,
-    source_table: str,
+    source_table: Table,
     same_database_state: bool,
     a_start_date: str,
     a_end_date_exclusive: str,
     a_status: str,
-    a_counting_method: str,
+    a_counting_method: Method,
     b_start_date: str,
     b_end_date_exclusive: str,
     b_status: str,
-    b_counting_method: str,
+    b_counting_method: Method,
     a_reported_count: Optional[int] = None,
     b_reported_count: Optional[int] = None,
 ) -> dict:
@@ -77,6 +79,15 @@ def verify_discrepancy(
     and returns computed facts and the required rule references.
     status values: verified, needs_context, conflicting_evidence,
     unsupported_comparison, missing_or_changed_reference, invalid_input."""
+    differences = []
+    if a_status != b_status:
+        differences.append("status filter")
+    if (a_start_date, a_end_date_exclusive) != (b_start_date, b_end_date_exclusive):
+        differences.append("date range")
+    if a_counting_method != b_counting_method:
+        differences.append("counting method, duplicate rows")
+    if differences:
+        question = f"{question} The reports differ in: {', '.join(differences)}."
     request = {
         "question": question,
         "source_table": source_table,

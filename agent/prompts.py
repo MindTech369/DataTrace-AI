@@ -73,16 +73,18 @@ PLANNING_PROMPT = """Plan the investigation of a KPI discrepancy.
 Investigation details (extracted from the user's request):
 {intent}
 
-Choose the data checks that can explain the difference between Report A and Report B, and call them.
+Choose the tools that can explain the difference between Report A and Report B, and call them.
 
 Rules:
-- If the reports use different status filters, call check_status_filter with the shared date range and the more specific status.
-- If the reports use different date ranges, call check_date_range with both ranges and the shared status.
-- If the settings look the same but the values differ, or if assumptions were made, call check_date_range and check_duplicates to test them.
-- Use only dates and statuses from the investigation details. Never invent them.
-- Use the table 'orders' for check_duplicates unless the details say otherwise.
-- If previous_tool_results exist, do not repeat a check with the same arguments. Choose a different check that could explain the remaining difference.
-- You may call more than one check. Only call the checks; do not explain.
+1. First attempt (no previous_tool_results): call verify_discrepancy only.
+   - Copy every setting from the investigation details exactly.
+   - question: a short summary of the user's question.
+   - Pass a_reported_count and b_reported_count only if both report values exist.
+
+2. Next attempts: read the status of the previous verify_discrepancy result.
+   - unsupported_comparison: use the basic checks.
+       - Status filters differ: call check_status_filter once for each report's status, with that report's date range.
+       - Date ranges differ: call check_date_range with both ranges and the shared status.
 """
 
 
