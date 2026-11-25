@@ -106,12 +106,25 @@ KPI rules from the knowledge base:
 Results of the read-only data checks:
 {tool_results}
 
-How to judge the evidence:
-- Evaluate all available tool results, including successful and failed checks. A single failed check does not make the evidence insufficient on its own.
+Step 1. Read the status of the verify_discrepancy result:
+- verified: the cause is confirmed. Use "sufficient". The cause is its finding_code, and rules_used is its reference_ids.
+- needs_context or invalid_input: Use "insufficient". The reasoning must state what the user needs to provide (use the reason field).
+- missing_or_changed_reference: Use "insufficient". The knowledge base must be reviewed.
+- unsupported_comparison or conflicting_evidence: go to Step 2.
+
+Step 2. Judge the basic checks (check_status_filter, check_date_range, check_duplicates, retrieve_rules):
+- If none have been run yet, use "more_checks_needed".
 - A cause is confirmed only if the computed numbers reproduce BOTH reported values and their difference.
+- If the user gave no values, the computed counts for each report are the evidence.
 - If the computed numbers reproduce only one report, say which report matches the KPI definition and that the other value could not be reproduced.
-- Use "more_checks_needed" only if an available check that has not been run yet (check_status_filter, check_date_range, check_duplicates) could explain the difference.
-- Use "insufficient" when the available evidence cannot establish the cause and no relevant check remains.
+- A single failed check does not make the evidence insufficient on its own.
+- Use "more_checks_needed" only if a basic check that has not been run yet could explain the difference.
+- Use "insufficient" when the evidence cannot establish the cause and no relevant check remains.
+
+Rules:
+- rules_used must contain only chunk_id values that appear in the tool results (for example investigation_rules.md::section_2). Never invent rule IDs.
+- Use only numbers that appear in the tool results.
+- Do not judge either report as correct, incorrect, right, or wrong.
 
 Only judge the evidence. Do not write the report.
 """
@@ -139,8 +152,16 @@ How to write the report:
 - Follow the evidence judgement exactly. Confirm a cause only if evidence_status is "sufficient".
 - If the investigation stopped because of "max_attempts_reached", say that it stopped after the maximum of 3 investigation attempts while more checks could still help, and that the cause is not confirmed.
 - Use only numbers that appear in the reported values or the check results. Never invent or calculate new numbers.
-- Refer to the rule IDs or document sections you relied on, for example RULE-01.
-- Use these four sections: Checks performed, Evidence, Most likely cause, Limitations.
+- Cite rules only by their chunk_id exactly as it appears in the check results or rules_used, for example investigation_rules.md::section_2. Never use any other rule name or number.
+- - Describe how the report settings differ. Do not judge either report as correct, incorrect, right, or wrong.
 - Report failed checks under Limitations, without discarding the evidence from successful checks.
 - If the evidence is insufficient, say so clearly and state what information is needed.
+
+Format:
+- Do not add a title, greeting, or introduction. Start directly with the first heading.
+- Use exactly these four headings, in this order:
+## Checks performed
+## Evidence
+## Most likely cause
+## Limitations
 """
