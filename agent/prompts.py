@@ -46,6 +46,20 @@ Rules:
   from one report to the other because the sentence suggests it, write it in assumptions.
 - If the KPI does not match a known KPI, leave kpi empty.
 - List every important missing detail in missing_info.
+Counting method (for each report):
+- "COUNT(*)" if the report counts rows.
+- "COUNT(DISTINCT order_id)" if it counts unique orders.
+- If not mentioned, use "COUNT(DISTINCT order_id)" (the KPI definition) and add this to assumptions.
+
+Source table:
+- "orders_duplicate_test" only if the user mentions the duplicate test table.
+- Otherwise use "orders" and add this to assumptions.
+
+Same database state:
+- true only if the user says both reports use the same data or database snapshot.
+- false if the user says the data changed between the reports.
+- If not mentioned, use null and add "same_database_state" to missing_info.
+- A field filled with a default value goes in assumptions only, never in missing_info.
 
 {user_input}
 """

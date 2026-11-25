@@ -13,10 +13,18 @@ EXAMPLES = [
 
     # 3. Almost everything missing
     "Why are my numbers different?",
+
+    "Both reports use the same database. Report A counts all rows (COUNT(*)) of delivered orders in January 2018 and shows 7,079. Report B counts unique delivered orders for the same month and shows 7,069. Why?",
+    "Finance shows 7,269 orders for January 2018 with all statuses, Sales shows 7,069 delivered orders for the same month, but the data was refreshed between the two reports.",
 ]
 
 for message in EXAMPLES:
     print("USER:", message)
-    result = understand_request(message)
+    try:
+        result = understand_request(message)
+    except Exception as e:
+        print("ERROR:", e)
+        print("-" * 60)
+        continue
     print(result.model_dump_json(indent=2))
     print("-" * 60)

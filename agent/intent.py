@@ -1,6 +1,6 @@
 """User Intent Understanding and KPI Identification."""
 
-from typing import Optional
+from typing import Literal, Optional
 
 from langchain_core.messages import SystemMessage, HumanMessage
 from pydantic import BaseModel, Field
@@ -14,12 +14,15 @@ class ReportSettings(BaseModel):
     status: Optional[str] = Field(None, description="Order status filter used by the report")
     start_date: Optional[str] = Field(None, description="Start date, YYYY-MM-DD")
     end_date_exclusive: Optional[str] = Field(None, description="End date (exclusive), YYYY-MM-DD")
+    counting_method: Optional[Literal["COUNT(*)", "COUNT(DISTINCT order_id)"]] = None
 
 
 class IntentResult(BaseModel):
     kpi: Optional[str] = Field(None, description="Known KPI ID, or empty if unknown")
     report_a: ReportSettings
     report_b: ReportSettings
+    source_table: Optional[Literal["orders", "orders_duplicate_test"]] = None
+    same_database_state: Optional[bool] = None
     missing_info: list[str] = Field(default_factory=list, description="Important details the user did not give")
     assumptions: list[str] = Field(default_factory=list, description="Details inferred from context, not stated explicitly")
 
