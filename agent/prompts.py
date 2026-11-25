@@ -81,10 +81,13 @@ Rules:
    - question: a short summary of the user's question.
    - Pass a_reported_count and b_reported_count only if both report values exist.
 
-2. Next attempts: read the status of the previous verify_discrepancy result.
-   - unsupported_comparison: use the basic checks.
-       - Status filters differ: call check_status_filter once for each report's status, with that report's date range.
-       - Date ranges differ: call check_date_range with both ranges and the shared status.
+2. Next attempts: find the status of the previous verify_discrepancy result, then call EXACTLY the tools listed for that status, all in this same response:
+   - unsupported_comparison:
+       - If statuses differ: check_status_filter with report A's status and date range (its excluded_by_status also shows report B's status), AND retrieve_rules.
+       - If dates differ: check_date_range with both ranges and the shared status, AND retrieve_rules.
+       - If counting methods differ: check_duplicates, AND retrieve_rules.
+   - conflicting_evidence: check_duplicates AND check_date_range. Do not call retrieve_rules.
+   - needs_context, invalid_input, or missing_or_changed_reference: call no tools.
 """
 
 

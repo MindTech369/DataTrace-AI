@@ -9,12 +9,26 @@ from agent.prompts import SYSTEM_PROMPT, PLANNING_PROMPT
 from agent.tool_registry import TOOLS, TOOLS_BY_NAME
 
 
-def plan_investigation(intent: dict) -> list[dict]:
+def plan_investigation(intent: dict, previous_tool_results: list[dict] | None = None) -> list[dict]:
     """Ask the model which checks to run. Returns a list of tool calls."""
+    intent = dict(intent)
+    previous = previous_tool_results or intent.pop("previous_tool_results", None)
+    intent.pop("previous_tool_results", None)
+
+    message = PLANNING_PROMPT.format(intent=json.dumps(intent, indent=2))
+    if previous:
+        short = []
+        for item in previous:
+            item = dict(item)
+            if isinstance(item.get("result"), dict):
+                item["result"] = {k: v for k, v in item["result"].items() if k != "references"}
+            short.append(item)
+        message += "\nprevious_tool_results:\n" + json.dumps(short, indent=2)
+
     llm = get_llm().bind_tools(TOOLS)
     response = llm.invoke([
         SystemMessage(content=SYSTEM_PROMPT),
-        HumanMessage(content=PLANNING_PROMPT.format(intent=json.dumps(intent, indent=2))),
+        HumanMessage(content=message),
     ])
     return response.tool_calls
 
