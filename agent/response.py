@@ -3,6 +3,7 @@
 import json
 import re
 from typing import Literal, Optional
+from agent.validation import validate_report
 
 from langchain_core.messages import SystemMessage, HumanMessage
 from pydantic import BaseModel, Field
@@ -60,3 +61,50 @@ def write_response(intent: dict, rag_context: str, tool_results: list[dict],
         )),
     ])
     return _format_sections(reply.text)
+
+def _fallback_report(tool_results: list, validation: dict) -> str:
+    """Built by code only, from the computed results. States no cause."""
+    lines = ["## Checks performed"]
+    for item in tool_results:
+        lines.append(f"- {item.get('tool')}")
+
+    lines += ["", "## Evidence"]
+    for item in tool_results:
+        if "error" in item:
+            continue
+        out = item.get("result")
+        if isinstance(out, dict):
+            out = {k: v for k, v in out.items() if k not in ("references", "repeated_order_ids")}
+        elif isinstance(out, list):
+            out = [r.get("chunk_id") for r in out if isinstance(r, dict)]
+        lines.append(f"- {item.get('tool')}: {json.dumps(out)}")
+
+    lines += [
+        "",
+        "## Most likely cause",
+        "- The written explanation could not be verified against the computed evidence, so no cause is stated. The computed results are shown above.",
+        "",
+        "## Limitations",
+        "- The model's report contained numbers, rule references, or dates that were not found in the computed evidence, so it was rejected.",
+    ]
+    for item in tool_results:
+        if "error" in item:
+            lines.append(f"- {item.get('tool')} failed: {item['error']}")
+    return "\n".join(lines)
+
+
+def write_checked_response(intent, rag_context, tool_results, evaluation: dict,
+                           stop_reason="completed", max_attempts=2) -> dict:
+    """Step 6 + Step 7: write the report, check it with code, fall back if it fails twice."""
+    validation = {}
+    for attempt in range(1, max_attempts + 1):
+        report = write_response(intent, rag_context, tool_results, evaluation, stop_reason)
+        validation = validate_report(report, intent, tool_results, rag_context)
+        if validation["valid"]:
+            return {"report": report, "source": "model", "validation": validation, "attempts": attempt}
+    return {
+        "report": _fallback_report(tool_results, validation),
+        "source": "fallback",
+        "validation": validation,
+        "attempts": max_attempts,
+    }
