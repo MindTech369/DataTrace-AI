@@ -99,7 +99,7 @@ def write_checked_response(intent, rag_context, tool_results, evaluation: dict,
     validation = {}
     for attempt in range(1, max_attempts + 1):
         report = write_response(intent, rag_context, tool_results, evaluation, stop_reason)
-        validation = validate_report(report, intent, tool_results, rag_context)
+        validation = validate_report(report, intent, tool_results, rag_context, evaluation)
         if validation["valid"]:
             return {"report": report, "source": "model", "validation": validation, "attempts": attempt}
     return {
