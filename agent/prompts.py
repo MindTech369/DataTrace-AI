@@ -79,18 +79,27 @@ Investigation details (extracted from the user's request):
 Choose the tools that can explain the difference between Report A and Report B, and call them.
 
 Rules:
-1. First attempt (no previous_tool_results): call verify_discrepancy only.
-   - Copy every setting from the investigation details exactly.
-   - question: a short summary of the user's question.
-   - Pass a_reported_count and b_reported_count only if both report values exist.
+1. First attempt (no previous_tool_results): call verify_discrepancy AND an independent basic check, all in this same response.
+   - For verify_discrepancy: copy every setting from the investigation details exactly.
+     question: a short summary of the user's question.
+     Pass a_reported_count and b_reported_count only if both report values exist.
+   - Choose the basic check yourself, from the settings that differ:
+       - Status filters differ: check_status_filter with the shared date range and the more specific status.
+       - Date ranges differ: check_date_range with both ranges and the shared status.
+       - Counting methods differ: check_duplicates.
+       - More than one setting differs: call each matching check.
+       - No setting differs: check_date_range with both ranges, and check_duplicates.
 
-2. Next attempts: find the status of the previous verify_discrepancy result, then call EXACTLY the tools listed for that status, all in this same response:
-   - unsupported_comparison:
-       - If statuses differ: check_status_filter with report A's status and date range (its excluded_by_status also shows report B's status), AND retrieve_rules.
-       - If dates differ: check_date_range with both ranges and the shared status, AND retrieve_rules.
-       - If counting methods differ: check_duplicates, AND retrieve_rules.
-   - conflicting_evidence: check_duplicates AND check_date_range. Do not call retrieve_rules.
+2. Next attempts: read the previous results, then call EXACTLY the tools listed for that situation, all in this same response:
+   - verify_discrepancy returned unsupported_comparison: retrieve_rules, AND any matching basic check from rule 1 that has not been run yet (for a status difference, check_status_filter with report A's status and date range).
+   - verify_discrepancy returned conflicting_evidence: check_duplicates and check_date_range, if not run yet. Do not call retrieve_rules.
+   - verify_discrepancy returned verified, but the basic check disagrees with its numbers: run the other basic checks that have not been run yet.
    - needs_context, invalid_input, or missing_or_changed_reference: call no tools.
+
+3. Use only dates, statuses, and settings from the investigation details. Never invent them.
+4. For check_duplicates, use the source_table from the investigation details.
+5. Never repeat a check with the same arguments.
+6. Only call the tools; do not explain.
 """
 
 
@@ -110,13 +119,16 @@ Results of the read-only data checks:
 {tool_results}
 
 Step 1. Read the status of the verify_discrepancy result:
-- verified: the cause is confirmed. Use "sufficient". The cause is its finding_code, and rules_used is its reference_ids.
-- needs_context or invalid_input: Use "insufficient". The reasoning must state what the user needs to provide (use the reason field).
-- missing_or_changed_reference: Use "insufficient". The knowledge base must be reviewed.
+- verified: compare its facts with the independent basic check (check_status_filter, check_date_range, or check_duplicates).
+    - The basic check reproduces the same counts or the same difference: use "sufficient". The cause is its finding_code, and rules_used is its reference_ids.
+    - The basic check disagrees: use "more_checks_needed", and say which numbers disagree.
+    - No basic check has run yet: use "more_checks_needed".
+    - The basic check failed with an error: use "sufficient", and mention the failed check in the reasoning.
+- needs_context or invalid_input: use "insufficient". The reasoning must state what the user needs to provide (use the reason field).
+- missing_or_changed_reference: use "insufficient". The knowledge base must be reviewed.
 - unsupported_comparison or conflicting_evidence: go to Step 2.
 
 Step 2. Judge the basic checks (check_status_filter, check_date_range, check_duplicates, retrieve_rules):
-- If none have been run yet, use "more_checks_needed".
 - A cause is confirmed only if the computed numbers reproduce BOTH reported values and their difference.
 - If the user gave no values, the computed counts for each report are the evidence.
 - If the computed numbers reproduce only one report, say which report matches the KPI definition and that the other value could not be reproduced.

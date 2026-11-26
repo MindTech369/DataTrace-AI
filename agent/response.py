@@ -43,10 +43,44 @@ def _format_sections(text: str) -> str:
 def evaluate_evidence(intent: dict, rag_context: str, tool_results: list[dict]) -> EvidenceEvaluation:
     """Judge whether the evidence explains the discrepancy. Does not write the report."""
     llm = get_llm().with_structured_output(EvidenceEvaluation)
-    return llm.invoke([
+    result = llm.invoke([
         SystemMessage(content=SYSTEM_PROMPT),
         HumanMessage(content=EVIDENCE_PROMPT.format(**_inputs(intent, rag_context, tool_results))),
     ])
+    return _crosscheck(tool_results, result)
+BASIC_CHECKS = {"check_status_filter", "check_date_range", "check_duplicates"}
+SINGLE_CAUSES = {"status_filter", "date_range", "duplicate_rows"}
+
+
+def _crosscheck(tool_results: list, evaluation: EvidenceEvaluation) -> EvidenceEvaluation:
+    """Code rule: a verified result is sufficient only after an independent basic check agrees."""
+    if evaluation.evidence_status != "sufficient":
+        return evaluation
+    verified = [r["result"] for r in tool_results
+                if r.get("tool") == "verify_discrepancy" and isinstance(r.get("result"), dict)
+                and r["result"].get("status") == "verified"]
+    if not verified:
+        return evaluation
+    basic = [r for r in tool_results if r.get("tool") in BASIC_CHECKS]
+    if not basic:
+        return evaluation.model_copy(update={
+            "evidence_status": "more_checks_needed",
+            "reasoning": "Code rule: the verified result needs an independent basic check. " + evaluation.reasoning})
+    v = verified[-1]
+    if v.get("finding_code") in SINGLE_CAUSES:
+        target = v.get("facts", {}).get("difference")
+        diffs = []
+        for r in basic:
+            out = r.get("result")
+            if isinstance(out, dict):
+                for k in ("difference", "extra_duplicate_rows"):
+                    if isinstance(out.get(k), (int, float)):
+                        diffs.append(abs(out[k]))
+        if diffs and target is not None and abs(target) not in diffs:
+            return evaluation.model_copy(update={
+                "evidence_status": "more_checks_needed",
+                "reasoning": f"Code rule: the basic checks do not reproduce the verified difference ({target}). " + evaluation.reasoning})
+    return evaluation
 
 
 def write_response(intent: dict, rag_context: str, tool_results: list[dict],
