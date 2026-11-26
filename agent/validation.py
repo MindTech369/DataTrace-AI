@@ -64,18 +64,30 @@ def _show(n: float):
     return int(n) if n == int(n) else n
 
 
+FAILED_STATUSES = {"needs_context", "conflicting_evidence", "unsupported_comparison",
+                   "missing_or_changed_reference", "invalid_input"}
+
+
+def _succeeded(item) -> bool:
+    """A check counts only if it returned a result with no error and no failure status."""
+    out = item.get("result")
+    return (isinstance(out, dict) and "error" not in item and "error" not in out
+            and out.get("status") not in FAILED_STATUSES)
+
+
 def _results(tool_results):
+    """Successful checks only: a failed check is never a source of numbers or causes."""
     for item in tool_results or []:
-        out = item.get("result")
-        if isinstance(out, dict):
-            yield item.get("tool"), item.get("args") or {}, out
+        if _succeeded(item):
+            yield item.get("tool"), item.get("args") or {}, item["result"]
 
 
 def _expected(intent: dict, tool_results: list) -> dict:
     """Collect, from the computed evidence, the values each label is allowed to have."""
     a = (intent or {}).get("report_a") or {}
     b = (intent or {}).get("report_b") or {}
-    exp = {"difference": set(), "duplicate_rows": set(), "report_a": set(), "report_b": set(),
+    exp = {"difference": set(), "status_part": set(), "date_part": set(),
+           "duplicate_rows": set(), "report_a": set(), "report_b": set(),
            "status": {s: set() for s in STATUSES}, "finding": set()}
 
     for key, rep in (("report_a", a), ("report_b", b)):
@@ -86,12 +98,21 @@ def _expected(intent: dict, tool_results: list) -> dict:
 
     for tool, args, out in _results(tool_results):
         facts = out.get("facts") if isinstance(out.get("facts"), dict) else out
-        if out.get("finding_code"):
+        verified = tool == "verify_discrepancy" and out.get("status") == "verified"
+        if verified and out.get("finding_code"):
             exp["finding"].add(out["finding_code"])
-        # The total difference, and for a combined cause each part of it.
-        for k in ("difference", "status_contribution", "date_contribution"):
-            if isinstance(facts.get(k), (int, float)):
-                exp["difference"].add(abs(float(facts[k])))
+        if isinstance(facts.get("difference"), (int, float)):
+            diff = abs(float(facts["difference"]))
+            exp["difference"].add(diff)
+            if tool == "check_status_filter":
+                exp["status_part"].add(diff)
+            elif tool == "check_date_range":
+                exp["date_part"].add(diff)
+        # For a combined cause, each part is kept apart from the total difference.
+        if isinstance(facts.get("status_contribution"), (int, float)):
+            exp["status_part"].add(abs(float(facts["status_contribution"])))
+        if isinstance(facts.get("date_contribution"), (int, float)):
+            exp["date_part"].add(abs(float(facts["date_contribution"])))
         if isinstance(facts.get("extra_duplicate_rows"), (int, float)):
             exp["duplicate_rows"].add(float(facts["extra_duplicate_rows"]))
         for key in ("report_a", "report_b"):
@@ -111,6 +132,14 @@ def _expected(intent: dict, tool_results: list) -> dict:
                     exp[key].add(float(facts["filtered_orders"]))
 
     exp["finding"] |= _basic_findings(a, b, tool_results)
+    if "status_then_date" in exp["finding"]:
+        # A basic check measures one part of a combined cause, never the total.
+        totals = {abs(float(f["difference"])) for t, _, o in _results(tool_results)
+                  if t == "verify_discrepancy" for f in [o.get("facts") or {}]
+                  if isinstance(f.get("difference"), (int, float))}
+        if isinstance(a.get("value"), (int, float)) and isinstance(b.get("value"), (int, float)):
+            totals.add(abs(float(a["value"]) - float(b["value"])))
+        exp["difference"] = totals
 
     # A report's own count is also the count of its status.
     for key, rep in (("report_a", a), ("report_b", b)):
@@ -127,13 +156,16 @@ def _basic_findings(a: dict, b: dict, tool_results: list) -> set:
     status_differs = a.get("status") != b.get("status")
     dates_differ = (a.get("start_date"), a.get("end_date_exclusive")) != (b.get("start_date"), b.get("end_date_exclusive"))
     counting_differs = a.get("counting_method") != b.get("counting_method")
-    for tool, args, out in _results(tool_results):
+    for tool, args, out in _results(tool_results):          # successful checks only
         diff = out.get("difference")
-        if tool == "check_status_filter" and status_differs:
-            if gap is None or (isinstance(diff, (int, float)) and abs(diff) == gap):
+        has_diff = isinstance(diff, (int, float))
+        if tool == "check_status_filter" and status_differs and has_diff \
+                and isinstance(out.get("filtered_orders"), (int, float)):
+            if gap is None or abs(diff) == gap:
                 found.add("status_filter")
-        elif tool == "check_date_range" and dates_differ:
-            if gap is None or (isinstance(diff, (int, float)) and abs(diff) == gap):
+        elif tool == "check_date_range" and dates_differ and has_diff \
+                and isinstance(out.get("report_a_count"), (int, float)):
+            if gap is None or abs(diff) == gap:
                 found.add("date_range")
         elif tool == "check_duplicates" and counting_differs:
             extra = out.get("extra_duplicate_rows")
@@ -172,12 +204,23 @@ def _check_claims(text: str, report: str, exp: dict, evaluation: dict | None) ->
         if allowed and _num(raw) not in allowed:
             wrong.append(f"{label}: {raw} (expected {', '.join(str(_show(v)) for v in sorted(allowed))})")
 
-    # Difference: the number right after "difference" must be a computed difference.
+    # Difference: the number after "difference" must be the total difference, unless the
+    # same sentence says it is the status part or the date part of a combined cause.
     for m in re.finditer(r"\b(difference|differ(?:s|ence)? by|gap)\b([^\d\n]{0,40}?)" + NUM, text, re.I):
         between = m.group(2).lower()
         if "report a" in between or "report b" in between:
             continue
-        check("difference", m.group(3), exp["difference"])
+        start = max(text.rfind(".", 0, m.start()), text.rfind("\n", 0, m.start()), text.rfind(",", 0, m.start())) + 1
+        before = text[start:m.start()].lower() + " " + between
+        names_whole = any(w in before for w in ("between the two reports", "total", "overall", "between report"))
+        names_status = "status" in before and not names_whole
+        names_date = any(w in before for w in ("date", "period")) and not names_whole
+        if names_status and not names_date and exp["status_part"]:
+            check("status part of the difference", m.group(3), exp["status_part"])
+        elif names_date and not names_status and exp["date_part"]:
+            check("date part of the difference", m.group(3), exp["date_part"])
+        else:
+            check("difference", m.group(3), exp["difference"])
 
     # Report A / Report B: the first number after the label.
     for key, label in (("report_a", "Report A"), ("report_b", "Report B")):

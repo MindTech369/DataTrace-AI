@@ -1,4 +1,3 @@
-
 """Test Step 7 validation (no model calls). Every case has an automatic assert."""
 
 import json
@@ -80,6 +79,15 @@ INTENT_DATE = {
 }
 TOOLS_DATE_BASIC = [{"tool": "check_date_range", "args": {},
                      "result": {"report_a_count": 7069, "report_b_count": 6818, "difference": 251}}]
+TOOLS_COMBINED_PARTS = [
+    {"tool": "verify_discrepancy", "args": {}, "result": {"status": "verified", "finding_code": "status_then_date",
+     "facts": {"report_a_count": 7269, "report_b_count": 6818, "difference": 451,
+               "status_contribution": 200, "date_contribution": 251}}},
+    {"tool": "check_status_filter", "args": {"status": "delivered"},
+     "result": {"all_orders": 7269, "filtered_orders": 7069, "difference": 200}},
+    {"tool": "check_date_range", "args": {},
+     "result": {"report_a_count": 7069, "report_b_count": 6818, "difference": 251}},
+]
 MODEL_SAYS_STATUS = {"evidence_status": "sufficient", "most_likely_cause": "status_filter"}
 OTHER = {  # name: (report, intent, tools, evaluation, expected valid)
     "12. Duplicate-row count used as the difference": (
@@ -109,6 +117,28 @@ OTHER = {  # name: (report, intent, tools, evaluation, expected valid)
           "facts": {"report_a_count": 7269, "report_b_count": 6818, "difference": 451,
                     "status_contribution": 200, "date_contribution": 251}}}],
         {"evidence_status": "sufficient"}, True),
+    # Teaf's second review
+    "19. Combined cause: total difference stated as one part": (
+        "## Evidence\n- The difference between the two reports is 200.\n"
+        "## Most likely cause\n- Caused by the status filter and the date range.",
+        INTENT_COMBINED, TOOLS_COMBINED_PARTS, {"evidence_status": "sufficient"}, False),
+    "20. Combined cause: parts swapped": (
+        "## Evidence\n- The status filter accounts for a difference of 251, and the date range for a difference of 200.\n"
+        "## Most likely cause\n- Caused by the status filter and the date range.",
+        INTENT_COMBINED, TOOLS_COMBINED_PARTS, {"evidence_status": "sufficient"}, False),
+    "21. Cause from a result that is not verified": (
+        "## Most likely cause\n- The difference is caused by the status filter.",
+        INTENT, [{"tool": "verify_discrepancy", "args": {},
+                  "result": {"status": "conflicting_evidence", "finding_code": "status_filter"}}],
+        {"evidence_status": "sufficient"}, False),
+    "22. Cause from a failed basic check (error inside the result)": (
+        "## Most likely cause\n- The difference is caused by the status filter.",
+        INTENT, [{"tool": "check_status_filter", "args": {}, "result": {"error": "database is locked"}}],
+        {"evidence_status": "sufficient"}, False),
+    "23. Cause from a basic check with an invalid_input status": (
+        "## Most likely cause\n- The difference is caused by the status filter.",
+        INTENT, [{"tool": "check_status_filter", "args": {}, "result": {"status": "invalid_input"}}],
+        {"evidence_status": "sufficient"}, False),
 }
 
 passed = 0

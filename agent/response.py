@@ -9,8 +9,7 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from pydantic import BaseModel, Field
 
 from agent.llm import get_llm
-from agent.prompts import SYSTEM_PROMPT, EVIDENCE_PROMPT, REPORT_PROMPT
-from agent.validation import validate_report
+from agent.validation import validate_report, _succeeded
 
 SECTIONS = ["Checks performed", "Evidence", "Most likely cause", "Limitations"]
 
@@ -87,8 +86,8 @@ def _crosscheck(tool_results: list, evaluation: EvidenceEvaluation) -> EvidenceE
     if not verified:
         return evaluation
     # Only checks that returned a result count; a check that failed with an error confirms nothing.
-    basic = [r for r in tool_results
-             if r.get("tool") in BASIC_CHECKS and isinstance(r.get("result"), dict) and "error" not in r]
+    # Only checks that succeeded count; a failed check confirms nothing (same rule as validation.py).
+    basic = [r for r in tool_results if r.get("tool") in BASIC_CHECKS and _succeeded(r)]
     if not basic:
         return _not_sufficient(evaluation, "the verified result needs a successful independent basic check.")
 

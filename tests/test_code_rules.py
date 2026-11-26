@@ -46,6 +46,8 @@ cases = [
     ("no duplicate rows", [verified("duplicate_rows", 10), basic("check_duplicates", extra_duplicate_rows=0)], "more_checks_needed"),
     ("combined cause, both checks", [verified("status_then_date", 451), basic("check_status_filter", difference=200), basic("check_date_range", difference=251)], "sufficient"),
     ("combined cause, one check", [verified("status_then_date", 451), basic("check_status_filter", difference=200)], "more_checks_needed"),
+    ("error inside the basic result", [verified("status_filter", 200), basic("check_status_filter", error="locked", difference=200)], "more_checks_needed"),
+    ("basic result with a failure status", [verified("status_filter", 200), basic("check_status_filter", status="invalid_input", difference=200)], "more_checks_needed"),
 ]
 for name, results, want in cases:
     expect(name, _crosscheck(results, SUFFICIENT).evidence_status, want)
