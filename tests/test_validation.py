@@ -47,10 +47,22 @@ CASES = {
         GOOD.split("## Most likely cause")[0] + "## Most likely cause\n- The cause is not confirmed.",
         INSUFFICIENT, True, None),
 }
+from pydantic import BaseModel
+from typing import Optional
 
+
+class Evaluation(BaseModel):
+    evidence_status: str
+    most_likely_cause: Optional[str] = None
+
+
+CASES["10. Evaluation passed as an object, not a dict"] = (
+    GOOD, Evaluation(evidence_status="sufficient", most_likely_cause="status_filter"), True, None)
+CASES["11. Empty report and no tool results"] = ("", None, True, None)
 passed = 0
 for name, (report, evaluation, want_valid, field) in CASES.items():
-    result = validate_report(report, INTENT, TOOL_RESULTS, evaluation=evaluation)
+    tools = [] if name.startswith("11.") else TOOL_RESULTS
+    result = validate_report(report, INTENT, tools, evaluation=evaluation)
     ok = result["valid"] == want_valid and (field is None or bool(result[field]))
     passed += ok
     print(("PASS " if ok else "FAIL ") + name)

@@ -5,7 +5,7 @@ Two kinds of checks:
 2. Meaning: key numbers sit next to the right label (difference, each status,
    Report A, Report B), and the stated cause agrees with the evidence judgement.
 """
-
+from __future__ import annotations
 import json
 import re
 
@@ -30,6 +30,15 @@ CAUSE_WORDS = {
 NOT_CONFIRMED = ["not confirmed", "insufficient", "cannot", "could not", "unable",
                  "not be determined", "not determined", "not possible", "unknown"]
 
+def _as_dict(value):
+    """Accept a dict, a Pydantic model, or None, and always return a dict."""
+    if value is None:
+        return {}
+    if hasattr(value, "model_dump"):
+        return value.model_dump()
+    if isinstance(value, dict):
+        return value
+    return dict(value)
 
 def _numbers(text: str) -> set[float]:
     found = set()
@@ -159,6 +168,10 @@ def _check_claims(text: str, report: str, exp: dict, evaluation: dict | None) ->
 def validate_report(report: str, intent: dict, tool_results: list, rag_context: str = "",
                     evaluation: dict | None = None) -> dict:
     """Every number, rule ID and date must come from the evidence, and key numbers must mean the right thing."""
+    report = report or ""
+    intent = _as_dict(intent)
+    evaluation = _as_dict(evaluation) if evaluation is not None else None
+    tool_results = [_as_dict(r) for r in (tool_results or [])]
     evidence = json.dumps(intent, default=str) + json.dumps(tool_results, default=str) + (rag_context or "")
 
     allowed_refs = set(CHUNK.findall(evidence))
