@@ -11,7 +11,7 @@ def get_llm():
     return ChatGoogleGenerativeAI(
         model=MODEL_NAME,
         timeout=60,
-        max_retries=2,
+        max_retries=4,
     )
 
 if __name__ == "__main__":

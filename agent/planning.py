@@ -1,5 +1,5 @@
 """Investigation Planning and Tool Calling."""
-
+from __future__ import annotations
 import json
 
 from langchain_core.messages import SystemMessage, HumanMessage
@@ -7,16 +7,47 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from agent.llm import get_llm
 from agent.prompts import SYSTEM_PROMPT, PLANNING_PROMPT
 from agent.tool_registry import TOOLS, TOOLS_BY_NAME
+def _call_key(name, args) -> tuple:
+    return name, json.dumps(args or {}, sort_keys=True, default=str)
 
 
-def plan_investigation(intent: dict) -> list[dict]:
+def drop_repeated_checks(tool_calls: list[dict], previous_results: list[dict] | None) -> list[dict]:
+    """Code rule: never run a check again with the same arguments."""
+    seen = {_call_key(r.get("tool"), r.get("args")) for r in (previous_results or [])}
+    kept = []
+    for call in tool_calls:
+        key = _call_key(call["name"], call["args"])
+        if key not in seen:
+            kept.append(call)
+            seen.add(key)
+    return kept
+
+def plan_investigation(intent: dict, previous_tool_results: list[dict] | None = None) -> list[dict]:
     """Ask the model which checks to run. Returns a list of tool calls."""
+    intent = dict(intent)
+    previous = previous_tool_results or intent.pop("previous_tool_results", None)
+    intent.pop("previous_tool_results", None)
+
+    # Code rule: with a required setting missing, no tool runs; the agent asks the user instead.
+    if intent.get("missing_info"):
+        return []
+
+    message = PLANNING_PROMPT.format(intent=json.dumps(intent, indent=2))
+    if previous:
+        short = []
+        for item in previous:
+            item = dict(item)
+            if isinstance(item.get("result"), dict):
+                item["result"] = {k: v for k, v in item["result"].items() if k != "references"}
+            short.append(item)
+        message += "\nprevious_tool_results:\n" + json.dumps(short, indent=2)
+
     llm = get_llm().bind_tools(TOOLS)
     response = llm.invoke([
         SystemMessage(content=SYSTEM_PROMPT),
-        HumanMessage(content=PLANNING_PROMPT.format(intent=json.dumps(intent, indent=2))),
+        HumanMessage(content=message),
     ])
-    return response.tool_calls
+    return drop_repeated_checks(response.tool_calls, previous)
 
 
 def run_checks(tool_calls: list[dict]) -> list[dict]:
