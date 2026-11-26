@@ -7,7 +7,20 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from agent.llm import get_llm
 from agent.prompts import SYSTEM_PROMPT, PLANNING_PROMPT
 from agent.tool_registry import TOOLS, TOOLS_BY_NAME
+def _call_key(name, args) -> tuple:
+    return name, json.dumps(args or {}, sort_keys=True, default=str)
 
+
+def drop_repeated_checks(tool_calls: list[dict], previous_results: list[dict] | None) -> list[dict]:
+    """Code rule: never run a check again with the same arguments."""
+    seen = {_call_key(r.get("tool"), r.get("args")) for r in (previous_results or [])}
+    kept = []
+    for call in tool_calls:
+        key = _call_key(call["name"], call["args"])
+        if key not in seen:
+            kept.append(call)
+            seen.add(key)
+    return kept
 
 def plan_investigation(intent: dict, previous_tool_results: list[dict] | None = None) -> list[dict]:
     """Ask the model which checks to run. Returns a list of tool calls."""
@@ -30,7 +43,7 @@ def plan_investigation(intent: dict, previous_tool_results: list[dict] | None = 
         SystemMessage(content=SYSTEM_PROMPT),
         HumanMessage(content=message),
     ])
-    return response.tool_calls
+    return drop_repeated_checks(response.tool_calls, previous)
 
 
 def run_checks(tool_calls: list[dict]) -> list[dict]:
