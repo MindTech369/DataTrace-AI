@@ -10,6 +10,11 @@ from tools.data_tools import (
     check_date_range_sql,
     check_duplicates_sql,
 )
+from typing import Literal, Optional
+from tools.investigation import (
+    open_read_only, MissingContext, UnsupportedComparison, EvidenceConflict,
+)
+from rag.rag_answer import prepare_investigation, load_retriever, KnowledgeMismatch
 
 DB_PATH = Path(__file__).resolve().parent.parent / "data" / "datatrace.db"
 
@@ -50,6 +55,100 @@ def check_duplicates(table_name: str = "orders") -> dict:
     with _connect() as conn:
         return check_duplicates_sql(conn, table_name)
 
+Method = Literal["COUNT(*)", "COUNT(DISTINCT order_id)"]
+Table = Literal["orders", "orders_duplicate_test"]
+@tool
+def verify_discrepancy(
+    question: str,
+    source_table: Table,
+    same_database_state: bool,
+    a_start_date: str,
+    a_end_date_exclusive: str,
+    a_status: str,
+    a_counting_method: Method,
+    b_start_date: str,
+    b_end_date_exclusive: str,
+    b_status: str,
+    b_counting_method: Method,
+    a_reported_count: Optional[int] = None,
+    b_reported_count: Optional[int] = None,
+) -> dict:
+    """Verified check. Use this FIRST.
+    Compares two reports using their full settings, identifies the cause
+    (status_filter, date_range, duplicate_rows, status_then_date, matching_settings),
+    and returns computed facts and the required rule references.
+    status values: verified, needs_context, conflicting_evidence,
+    unsupported_comparison, missing_or_changed_reference, invalid_input."""
+    differences = []
+    if a_status != b_status:
+        differences.append("status filter")
+    if (a_start_date, a_end_date_exclusive) != (b_start_date, b_end_date_exclusive):
+        differences.append("date range")
+    if a_counting_method != b_counting_method:
+        differences.append("counting method, duplicate rows")
+    if differences:
+        question = f"{question} The reports differ in: {', '.join(differences)}."
+    request = {
+        "question": question,
+        "source_table": source_table,
+        "date_field": "order_purchase_timestamp",
+        "same_database_state": same_database_state,
+        "report_a": {
+            "start_date": a_start_date,
+            "end_date_exclusive": a_end_date_exclusive,
+            "status": a_status,
+            "counting_method": a_counting_method,
+        },
+        "report_b": {
+            "start_date": b_start_date,
+            "end_date_exclusive": b_end_date_exclusive,
+            "status": b_status,
+            "counting_method": b_counting_method,
+        },
+    }
+    if a_reported_count is not None and b_reported_count is not None:
+        request["reported_counts"] = {
+            "report_a": int(a_reported_count),
+            "report_b": int(b_reported_count),
+        }
 
-TOOLS = [check_status_filter, check_date_range, check_duplicates]
+    conn = open_read_only(DB_PATH)
+    try:
+        prepared = prepare_investigation(conn, request).as_dict()
+    except MissingContext as e:
+        return {"status": "needs_context", "reason": str(e)}
+    except EvidenceConflict as e:
+        return {"status": "conflicting_evidence", "reason": str(e)}
+    except UnsupportedComparison as e:
+        return {"status": "unsupported_comparison", "reason": str(e)}
+    except KnowledgeMismatch as e:
+        return {"status": "missing_or_changed_reference", "reason": str(e)}
+    except ValueError as e:
+        return {"status": "invalid_input", "reason": str(e)}
+    finally:
+        conn.close()
+
+    evidence = prepared["evidence"]
+    return {
+        "status": "verified",
+        "finding_code": evidence["finding_code"],
+        "facts": evidence["facts"],
+        "reference_ids": prepared["expected_contract"]["reference_ids"],
+        "references": [
+            {"chunk_id": r["chunk_id"], "text": r["text"]}
+            for r in prepared["references"]
+        ],
+    }
+@tool
+def retrieve_rules(question: str) -> list:
+    """Retrieve KPI definitions and investigation rules relevant to the question.
+    Use when verify_discrepancy cannot explain the case."""
+    retriever = load_retriever()
+    return [
+        {"chunk_id": r["chunk_id"], "text": r["text"]}
+        for r in retriever.retrieve(question, top_k=3)
+    ]
+
+
+TOOLS = [verify_discrepancy, retrieve_rules, check_status_filter, check_date_range, check_duplicates]
 TOOLS_BY_NAME = {t.name: t for t in TOOLS}
