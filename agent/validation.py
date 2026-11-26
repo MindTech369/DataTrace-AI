@@ -5,7 +5,9 @@ Two kinds of checks:
 2. Meaning: key numbers sit next to the right label (difference, each status,
    Report A, Report B), and the stated cause agrees with the evidence judgement.
 """
+
 from __future__ import annotations
+
 import json
 import re
 
@@ -28,7 +30,10 @@ CAUSE_WORDS = {
     "matching_settings": ["no discrepancy", "match", "identical"],
 }
 NOT_CONFIRMED = ["not confirmed", "insufficient", "cannot", "could not", "unable",
-                 "not be determined", "not determined", "not possible", "unknown"]
+                 "not be determined", "not determined", "not possible", "unknown",
+                 "not enough", "unclear", "inconclusive", "unexplained", "not explained",
+                 "no cause", "undetermined"]
+
 
 def _as_dict(value):
     """Accept a dict, a Pydantic model, or None, and always return a dict."""
@@ -39,6 +44,7 @@ def _as_dict(value):
     if isinstance(value, dict):
         return value
     return dict(value)
+
 
 def _numbers(text: str) -> set[float]:
     found = set()
@@ -69,7 +75,7 @@ def _expected(intent: dict, tool_results: list) -> dict:
     """Collect, from the computed evidence, the values each label is allowed to have."""
     a = (intent or {}).get("report_a") or {}
     b = (intent or {}).get("report_b") or {}
-    exp = {"difference": set(), "report_a": set(), "report_b": set(),
+    exp = {"difference": set(), "duplicate_rows": set(), "report_a": set(), "report_b": set(),
            "status": {s: set() for s in STATUSES}, "finding": set()}
 
     for key, rep in (("report_a", a), ("report_b", b)):
@@ -82,9 +88,12 @@ def _expected(intent: dict, tool_results: list) -> dict:
         facts = out.get("facts") if isinstance(out.get("facts"), dict) else out
         if out.get("finding_code"):
             exp["finding"].add(out["finding_code"])
-        for k in ("difference", "extra_duplicate_rows"):
+        # The total difference, and for a combined cause each part of it.
+        for k in ("difference", "status_contribution", "date_contribution"):
             if isinstance(facts.get(k), (int, float)):
                 exp["difference"].add(abs(float(facts[k])))
+        if isinstance(facts.get("extra_duplicate_rows"), (int, float)):
+            exp["duplicate_rows"].add(float(facts["extra_duplicate_rows"]))
         for key in ("report_a", "report_b"):
             if isinstance(facts.get(f"{key}_count"), (int, float)):
                 exp[key].add(float(facts[f"{key}_count"]))
@@ -101,6 +110,8 @@ def _expected(intent: dict, tool_results: list) -> dict:
                 if rep.get("status") == st and isinstance(facts.get("filtered_orders"), (int, float)):
                     exp[key].add(float(facts["filtered_orders"]))
 
+    exp["finding"] |= _basic_findings(a, b, tool_results)
+
     # A report's own count is also the count of its status.
     for key, rep in (("report_a", a), ("report_b", b)):
         if rep.get("status") in exp["status"]:
@@ -108,9 +119,50 @@ def _expected(intent: dict, tool_results: list) -> dict:
     return exp
 
 
+def _basic_findings(a: dict, b: dict, tool_results: list) -> set:
+    """Causes that the successful basic checks confirm, worked out by code from the settings."""
+    found = set()
+    va, vb = a.get("value"), b.get("value")
+    gap = abs(float(va) - float(vb)) if isinstance(va, (int, float)) and isinstance(vb, (int, float)) else None
+    status_differs = a.get("status") != b.get("status")
+    dates_differ = (a.get("start_date"), a.get("end_date_exclusive")) != (b.get("start_date"), b.get("end_date_exclusive"))
+    counting_differs = a.get("counting_method") != b.get("counting_method")
+    for tool, args, out in _results(tool_results):
+        diff = out.get("difference")
+        if tool == "check_status_filter" and status_differs:
+            if gap is None or (isinstance(diff, (int, float)) and abs(diff) == gap):
+                found.add("status_filter")
+        elif tool == "check_date_range" and dates_differ:
+            if gap is None or (isinstance(diff, (int, float)) and abs(diff) == gap):
+                found.add("date_range")
+        elif tool == "check_duplicates" and counting_differs:
+            extra = out.get("extra_duplicate_rows")
+            if isinstance(extra, (int, float)) and extra > 0 and (gap is None or extra >= gap):
+                found.add("duplicate_rows")
+    return found
+
+
 def _section(report: str, name: str) -> str:
     m = re.search(rf"##\s*{name}\s*\n(.*?)(?=\n##\s|\Z)", report, re.S | re.I)
     return m.group(1) if m else ""
+
+
+CLAIM = re.compile(r"(?<!not )\b(caused by|due to|because of|result of|explained by|driven by)\b([^.,;\n]{0,60})")
+CLAIM_WORDS = {"status_filter": ["status"], "date_range": ["date", "period"],
+               "duplicate_rows": ["duplicate", "counting method", "count(*)"]}
+
+
+def _claimed_causes(cause_text: str) -> set:
+    """Causes the report states with phrases such as 'caused by' or 'due to'."""
+    claimed = set()
+    for m in CLAIM.finditer(cause_text):
+        window = m.group(2)
+        for code, words in CLAIM_WORDS.items():
+            for w in words:
+                # "the same date range" describes a shared setting, not a cause.
+                if re.search(rf"(?<!same )(?<!identical ){re.escape(w)}", window):
+                    claimed.add(code)
+    return claimed
 
 
 def _check_claims(text: str, report: str, exp: dict, evaluation: dict | None) -> list[str]:
@@ -135,6 +187,12 @@ def _check_claims(text: str, report: str, exp: dict, evaluation: dict | None) ->
                 continue
             check(label, m.group(2), exp[key])
 
+    # Duplicate rows: "10 extra duplicate rows", "extra duplicate rows: 10".
+    for m in re.finditer(NUM + r"\s+(?:extra|duplicate|repeated)(?:\s+duplicate)?\s+rows?\b", text, re.I):
+        check("duplicate rows", m.group(1), exp["duplicate_rows"])
+    for m in re.finditer(r"\b(?:extra|duplicate)(?:\s+duplicate)?\s+rows?\b\W{0,3}" + NUM, text, re.I):
+        check("duplicate rows", m.group(1), exp["duplicate_rows"])
+
     # Each status: "shipped (74)", "shipped: 74", "74 shipped".
     for s in STATUSES:
         allowed = exp["status"][s]
@@ -145,20 +203,23 @@ def _check_claims(text: str, report: str, exp: dict, evaluation: dict | None) ->
         for m in re.finditer(NUM + rf"\s+{s}\b", text, re.I):
             check(s, m.group(1), allowed)
 
-    # Cause: must agree with the evidence judgement.
+    # Cause: must agree with the computed evidence (never with the model's own conclusion).
     if evaluation:
         cause_text = _section(report, "Most likely cause").lower()
         status = evaluation.get("evidence_status")
+        confirmed = set(exp["finding"])
+        if "status_then_date" in confirmed:
+            confirmed |= {"status_filter", "date_range"}
         if status == "sufficient":
-            codes = set(exp["finding"])
-            stated = (evaluation.get("most_likely_cause") or "").lower()
-            for code in CAUSE_WORDS:
-                if code in stated or code.replace("_", " ") in stated:
-                    codes.add(code)
-            for code in codes:
+            if not confirmed:
+                wrong.append("cause: no cause is confirmed by the computed evidence")
+            for code in exp["finding"]:
                 words = CAUSE_WORDS.get(code, [])
                 if words and not any(w in cause_text for w in words):
                     wrong.append(f"cause: report does not state the confirmed cause ({code})")
+            for claimed in _claimed_causes(cause_text):
+                if claimed not in confirmed:
+                    wrong.append(f"cause: report claims {claimed}, which the computed evidence does not confirm")
         elif status in ("insufficient", "more_checks_needed"):
             if cause_text and not any(w in cause_text for w in NOT_CONFIRMED):
                 wrong.append("cause: evidence is not sufficient, but the report states a cause")

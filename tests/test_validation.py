@@ -1,3 +1,4 @@
+
 """Test Step 7 validation (no model calls). Every case has an automatic assert."""
 
 import json
@@ -47,6 +48,7 @@ CASES = {
         GOOD.split("## Most likely cause")[0] + "## Most likely cause\n- The cause is not confirmed.",
         INSUFFICIENT, True, None),
 }
+
 from pydantic import BaseModel
 from typing import Optional
 
@@ -59,6 +61,56 @@ class Evaluation(BaseModel):
 CASES["10. Evaluation passed as an object, not a dict"] = (
     GOOD, Evaluation(evidence_status="sufficient", most_likely_cause="status_filter"), True, None)
 CASES["11. Empty report and no tool results"] = ("", None, True, None)
+
+# Teaf's review: a duplicate-row count must not pass as the difference,
+# and a cause must come from the computed evidence, not from the model.
+INTENT_COMBINED = {
+    "report_a": {"value": 7269, "status": "all", "start_date": "2018-01-01", "end_date_exclusive": "2018-02-01"},
+    "report_b": {"value": 6818, "status": "delivered", "start_date": "2018-01-01", "end_date_exclusive": "2018-01-31"},
+}
+TOOLS_COMBINED = [
+    {"tool": "verify_discrepancy", "args": {}, "result": {"status": "verified", "finding_code": "status_then_date",
+     "facts": {"report_a_count": 7269, "report_b_count": 6818, "difference": 451}}},
+    {"tool": "check_duplicates", "args": {"table_name": "orders_duplicate_test"},
+     "result": {"total_rows": 99466, "unique_orders": 99441, "extra_duplicate_rows": 25}},
+]
+INTENT_DATE = {
+    "report_a": {"value": 7069, "status": "delivered", "start_date": "2018-01-01", "end_date_exclusive": "2018-02-01"},
+    "report_b": {"value": 6818, "status": "delivered", "start_date": "2018-01-01", "end_date_exclusive": "2018-01-31"},
+}
+TOOLS_DATE_BASIC = [{"tool": "check_date_range", "args": {},
+                     "result": {"report_a_count": 7069, "report_b_count": 6818, "difference": 251}}]
+MODEL_SAYS_STATUS = {"evidence_status": "sufficient", "most_likely_cause": "status_filter"}
+OTHER = {  # name: (report, intent, tools, evaluation, expected valid)
+    "12. Duplicate-row count used as the difference": (
+        "## Evidence\n- The difference is 25.\n## Most likely cause\n- Caused by the status filter and the date range.",
+        INTENT_COMBINED, TOOLS_COMBINED, {"evidence_status": "sufficient"}, False),
+    "13. Correct difference and duplicate-row count": (
+        "## Evidence\n- The difference is 451. The table has 25 extra duplicate rows.\n"
+        "## Most likely cause\n- Caused by the status filter and the date range.",
+        INTENT_COMBINED, TOOLS_COMBINED, {"evidence_status": "sufficient"}, True),
+    "14. Model's wrong cause, basic checks only": (
+        "## Most likely cause\n- The difference is caused by the status filter.",
+        INTENT_DATE, TOOLS_DATE_BASIC, MODEL_SAYS_STATUS, False),
+    "15. Cause confirmed by code from the basic checks": (
+        "## Most likely cause\n- The difference is caused by the date range.",
+        INTENT_DATE, TOOLS_DATE_BASIC, MODEL_SAYS_STATUS, True),
+    "16. Report adds a cause the evidence does not confirm": (
+        "## Most likely cause\n- The difference is caused by the date range and the status filter.",
+        INTENT_DATE, TOOLS_DATE_BASIC, MODEL_SAYS_STATUS, False),
+    "17. Insufficient, said in other words": (
+        "## Most likely cause\n- There is not enough evidence to determine the cause.",
+        INTENT_DATE, TOOLS_DATE_BASIC, {"evidence_status": "insufficient"}, True),
+    "18. Combined cause, each part of the difference": (
+        "## Evidence\n- The status filter accounts for a difference of 200, and the date range for a difference of 251.\n"
+        "## Most likely cause\n- Caused by the status filter and the date range.",
+        INTENT_COMBINED,
+        [{"tool": "verify_discrepancy", "args": {}, "result": {"status": "verified", "finding_code": "status_then_date",
+          "facts": {"report_a_count": 7269, "report_b_count": 6818, "difference": 451,
+                    "status_contribution": 200, "date_contribution": 251}}}],
+        {"evidence_status": "sufficient"}, True),
+}
+
 passed = 0
 for name, (report, evaluation, want_valid, field) in CASES.items():
     tools = [] if name.startswith("11.") else TOOL_RESULTS
@@ -69,5 +121,14 @@ for name, (report, evaluation, want_valid, field) in CASES.items():
     if not ok:
         print(json.dumps(result, indent=2))
 
-print(f"\n{passed} / {len(CASES)} passed")
-assert passed == len(CASES)
+for name, (report, intent, tools, evaluation, want_valid) in OTHER.items():
+    result = validate_report(report, intent, tools, evaluation=evaluation)
+    ok = result["valid"] == want_valid
+    passed += ok
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        print(json.dumps(result, indent=2))
+
+total = len(CASES) + len(OTHER)
+print(f"\n{passed} / {total} passed")
+assert passed == total

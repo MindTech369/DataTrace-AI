@@ -28,6 +28,10 @@ def plan_investigation(intent: dict, previous_tool_results: list[dict] | None = 
     previous = previous_tool_results or intent.pop("previous_tool_results", None)
     intent.pop("previous_tool_results", None)
 
+    # Code rule: with a required setting missing, no tool runs; the agent asks the user instead.
+    if intent.get("missing_info"):
+        return []
+
     message = PLANNING_PROMPT.format(intent=json.dumps(intent, indent=2))
     if previous:
         short = []

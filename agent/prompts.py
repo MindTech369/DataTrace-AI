@@ -123,7 +123,7 @@ Step 1. Read the status of the verify_discrepancy result:
     - The basic check reproduces the same counts or the same difference: use "sufficient". The cause is its finding_code, and rules_used is its reference_ids.
     - The basic check disagrees: use "more_checks_needed", and say which numbers disagree.
     - No basic check has run yet: use "more_checks_needed".
-    - The basic check failed with an error: use "sufficient", and mention the failed check in the reasoning.
+    - The basic check failed with an error: use "more_checks_needed". A failed check confirms nothing.
 - needs_context or invalid_input: use "insufficient". The reasoning must state what the user needs to provide (use the reason field).
 - missing_or_changed_reference: use "insufficient". The knowledge base must be reviewed.
 - unsupported_comparison or conflicting_evidence: go to Step 2.
