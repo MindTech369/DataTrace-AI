@@ -1,6 +1,6 @@
 """Evidence Reasoning and Final Response Generation."""
 from __future__ import annotations
-
+from agent.prompts import SYSTEM_PROMPT, EVIDENCE_PROMPT, REPORT_PROMPT
 import json
 import re
 from typing import Literal, Optional

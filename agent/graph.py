@@ -1,3 +1,4 @@
+import traceback
 from langgraph.graph import StateGraph, START, END
 
 from agent.state import AgentState
@@ -71,6 +72,7 @@ builder.add_edge("workflow_completion", END)
 graph = builder.compile()
 
 
+
 def run_agent(initial_state: AgentState) -> dict:
     """Run the agent and handle unexpected workflow errors."""
 
@@ -78,6 +80,8 @@ def run_agent(initial_state: AgentState) -> dict:
         return graph.invoke(initial_state)
 
     except Exception as error:
+        traceback.print_exc()
+
         return {
             **initial_state,
             "execution_status": "failed",
