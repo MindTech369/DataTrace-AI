@@ -1,8 +1,4 @@
-# Frontend
-
-This module provides the user interface for submitting KPI discrepancies and viewing investigation results and evidence-based explanations.
-
-## Run the investigation screen
+# DataTrace AI frontend
 
 From the repository root:
 
@@ -10,12 +6,12 @@ From the repository root:
 python -m http.server 8000 --bind 127.0.0.1 --directory frontend
 ```
 
-Open [the investigation screen](http://127.0.0.1:8000/). Choose a demo case or enter its problem, then select **Run investigation** and **View details**. The screen uses browser-native HTML, CSS, and JavaScript without a build step.
+Open [DataTrace AI](http://127.0.0.1:8000/). The frontend uses browser-native HTML, CSS, and JavaScript with system font fallbacks. There are no package installs or external runtime requests in demo mode.
 
-## Data and integration
+- **Investigate:** choose a prepared case, enter a problem description, or add report values. Inspect the verdict, simulated steps, comparison, and supporting evidence. Prepared outputs are fictional. Other inputs can produce an out-of-scope or insufficient-evidence result.
+- **Evaluation:** run the five fixtures and compare their outputs with the editable answer key. Notes, language, and theme are stored in this browser. Export the visible evaluation data as CSV.
+- **About:** review the supported scenarios, investigation stages, and dataset.
 
-The demo matches the submitted text against prepared cases in `sample-findings.json` after normalizing case and whitespace. A matched case contains zero or more findings. Each finding has a type, affected record, description, checks with outcomes, source evidence, and an explanation. Custom problems without a matching case display a demo coverage message.
+`api.js` is the UI's data interface. `mockApi.js` loads prepared data from `sample-findings.json`. When the backend implements the [API contract](./API_CONTRACT.md), set `USE_MOCK = false` in `api.js` and serve the app and API on the same origin. The Python static server runs the mock mode.
 
-To connect the live system, confirm the investigation endpoint and method, request and response schemas, and any authentication or polling requirements. Replace the demo lookup in `investigate()` with the live request and map the response to the findings displayed by the screen.
-
-See the [evaluation table](../tests/evaluation.md) for expected answers, observed results, and integration status.
+For evaluation coordination, see [the team workflow](../tests/evaluation.md).

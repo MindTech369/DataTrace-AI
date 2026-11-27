@@ -1,62 +1,118 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KPI investigation · DataTrace AI</title>
+  <meta name="theme-color" content="#102923">
+  <title>DataTrace AI</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./results.js"></script>
 </head>
 <body>
-  <header class="topbar"><div class="wrap brand">DataTrace<span> AI</span></div></header>
-  <main class="wrap">
-    <h1>Investigate a KPI discrepancy</h1>
-    <p class="intro">Describe a difference between two reports and review the checks, evidence, and explanation.</p>
-    <form class="panel investigation" id="investigation">
-      <label for="example">Demo case</label>
-      <select id="example" aria-describedby="example-help" disabled>
-        <option value="">Choose an example</option>
-      </select>
-      <p class="help" id="example-help">Demo mode uses prepared results for the example problems.</p>
-      <label for="problem">Problem description</label>
-      <textarea id="problem" rows="3" required maxlength="2000" placeholder="Which KPI differs, and which reports are you comparing?"></textarea>
-      <button type="submit" id="submit">Run investigation</button>
-      <noscript><p>Enable JavaScript to run an investigation.</p></noscript>
-    </form>
-    <h2>Investigation results</h2>
-    <section class="panel" aria-label="Findings">
-      <div class="toolbar">
-        <p id="status" role="status">Submit a problem to see results.</p>
-        <span class="badge">Demo mode</span>
+  <a class="skip" href="#main" data-t="skip">Skip to content</a>
+  <header class="header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#investigate">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor"/><path d="M7 18h5l3-8 4 13 3-5h3" fill="none" stroke="#102923" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span><strong>DataTrace AI</strong><small data-t="tagline">Trace the cause behind KPI discrepancies</small></span>
+      </a>
+      <nav aria-label="Workspace" data-aria="workspace">
+        <a href="#investigate" data-t="investigate" aria-current="page">Investigate</a>
+        <a href="#evaluation" data-t="evaluation">Evaluation</a>
+        <a href="#about" data-t="about">About</a>
+      </nav>
+      <div class="header-actions">
+        <span id="mode" class="badge demo" data-t="demo">Demo mode</span>
+        <button id="language" class="header-button" type="button" lang="ar">العربية</button>
+        <button id="theme" class="header-button theme" type="button" aria-label="Dark mode" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15.7A8 8 0 0 1 8.3 5 8 8 0 1 0 19 15.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </button>
       </div>
-      <button type="button" id="retry" hidden>Try again</button>
-      <div class="outcome" id="outcome" hidden>
-        <h3>Checks</h3><ul id="outcome-checks"></ul>
-        <h3>Evidence</h3><ul id="outcome-evidence"></ul>
-        <h3>Explanation</h3><p id="outcome-explanation"></p>
-      </div>
-      <div id="table-region" class="table-region" role="region" aria-label="Discrepancy table" tabindex="0" hidden>
-        <table aria-label="Discrepancies">
-          <thead><tr><th scope="col">Type</th><th scope="col">Affected record</th><th scope="col">Description</th><th scope="col">Details</th></tr></thead>
-          <tbody id="findings"></tbody>
-        </table>
-      </div>
-
-    </section>
-  </main>
-  <dialog id="details" aria-labelledby="details-title">
-    <div class="dialog-header">
-      <h2 id="details-title"></h2>
-      <form method="dialog"><button autofocus>Close</button></form>
     </div>
-    <p id="details-record" class="record"></p>
-    <p id="details-description"></p>
-    <h3>Checks</h3>
-    <ul id="checks"></ul>
-    <h3>Evidence</h3>
-    <ul id="evidence"></ul>
-    <h3>Explanation</h3>
-    <p id="explanation"></p>
-  </dialog>
+  </header>
+
+  <main class="wrap" id="main" tabindex="-1">
+    <section id="investigate" class="view" aria-labelledby="investigate-title">
+      <div class="hero">
+        <div>
+          <h1 id="investigate-title" data-t="hero">Investigate a KPI discrepancy</h1>
+          <p data-t="heroCopy">Compare two reports and trace the difference through checks, source rules, and evidence.</p>
+        </div>
+        <svg class="hero-art" viewBox="0 0 260 120" aria-hidden="true">
+          <defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#85c7aa" stroke-opacity=".24"/></pattern></defs>
+          <rect width="260" height="120" fill="url(#grid)"/>
+          <path d="M0 92 46 76 86 83 129 45 172 56 211 27 260 17M0 99 46 96 86 65 129 76 172 72 211 83 260 67" fill="none" stroke="#87dcb7" stroke-width="2"/>
+          <path d="M172 6v108" stroke="#87dcb7" stroke-dasharray="3 5"/><circle cx="172" cy="56" r="5" fill="#9becc6"/>
+        </svg>
+      </div>
+      <div class="workbench">
+        <form id="investigation" class="surface form">
+          <h2 data-t="caseInput">Case input</h2>
+          <p class="muted" data-t="choose">Choose a prepared case or describe your own discrepancy.</p>
+          <div class="examples" id="examples"></div>
+          <div class="extra-examples" id="extra-examples"></div>
+          <p id="examples-error" class="notice error" hidden data-t="loadError">Could not load the prepared cases. Reload the page to retry.</p>
+          <label for="problem" data-t="problem">Problem description</label>
+          <textarea id="problem" name="problem" rows="4" maxlength="2000" dir="auto" data-placeholder="placeholder" placeholder="Example: Why do the two reports show different order counts for September?"></textarea>
+          <details class="structured">
+            <summary data-t="optional">Optional report details</summary>
+            <div class="fields">
+              <label><span data-t="kpi">KPI name</span><input name="kpi" dir="auto"></label>
+              <label><span data-t="dateRange">Date range</span><input name="dateRange" dir="auto"></label>
+              <label><span data-t="reportA">Report A</span><input name="reportA" type="number" step="any"></label>
+              <label><span data-t="reportB">Report B</span><input name="reportB" type="number" step="any"></label>
+              <label class="wide"><span data-t="filters">Filters</span><input name="filters" dir="auto"></label>
+            </div>
+          </details>
+          <p id="form-message" class="notice" role="status" hidden></p>
+          <div class="form-actions">
+            <button class="primary" id="run" data-t="run" type="submit">Run investigation</button>
+            <button id="retry" data-t="retry" type="button" hidden>Retry</button>
+          </div>
+        </form>
+
+        <div class="output">
+          <section class="surface pipeline" aria-labelledby="pipeline-title">
+            <div class="section-head"><h2 id="pipeline-title" data-t="pipeline">Investigation pipeline</h2><span id="run-status" role="status" data-t="ready">Ready</span></div>
+            <ol id="steps"></ol>
+          </section>
+          <div id="result" aria-live="polite"></div>
+          <aside class="surface limitations" aria-labelledby="limitations-title">
+            <h2 id="limitations-title" data-t="limitations">Limitations</h2>
+            <div id="limitations"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section id="evaluation" class="view" aria-labelledby="evaluation-title" hidden>
+      <div class="page-head">
+        <div><h1 id="evaluation-title" data-t="evaluation">Evaluation</h1><p id="evaluation-intro" class="muted" data-t="evaluationCopy">Compare prepared demo outputs against the editable answer key.</p></div>
+        <div class="form-actions"><button id="evaluate" class="primary" data-t="runAll" type="button">Run all test cases</button><button id="csv" type="button" data-t="exportCsv">Export CSV</button></div>
+      </div>
+      <div class="surface evaluation-progress" id="evaluation-progress" hidden><progress id="progress" max="1" value="0" aria-label="Test progress" data-aria="testProgress"></progress><span id="evaluation-status" role="status"></span></div>
+      <div class="metrics" id="evaluation-metrics"></div>
+      <section class="surface chart" aria-labelledby="chart-title"><h2 id="chart-title" data-t="byScenario">Accuracy by scenario</h2><div id="chart"></div></section>
+      <section class="surface evaluation-table" aria-labelledby="table-title">
+        <h2 id="table-title" data-t="testCases">Test cases</h2>
+        <p class="muted" data-t="evaluationNotes">Notes are saved in this browser. Accuracy scores the expected cause code. Other columns check the supplied evidence and checks.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="table-title">
+          <table><thead><tr id="evaluation-columns"></tr></thead><tbody id="evaluation-rows"></tbody></table>
+        </div>
+      </section>
+    </section>
+
+    <section id="about" class="view" aria-labelledby="about-title" hidden>
+      <div class="page-head"><div><h1 id="about-title" data-t="aboutTitle">About DataTrace AI</h1><p class="muted" data-t="tagline">Trace the cause behind KPI discrepancies</p></div></div>
+      <div class="about-grid">
+        <section class="surface"><h2 data-t="scope">Supported scenarios</h2><ul id="about-scope"></ul><h2 data-t="dataset">Dataset</h2><p data-t="datasetCopy">Olist Brazilian E-Commerce. The prepared demo cases use fictional values; the demo does not query the Olist dataset.</p></section>
+        <section class="surface"><h2 data-t="pipeline">Investigation pipeline</h2><ol id="about-steps"></ol><p data-t="pipelineCopy">The planned workflow retrieves KPI rules, plans and runs predefined read-only checks, and verifies the explanation against available evidence.</p></section>
+        <section class="surface"><h2 data-t="trust">Using the results</h2><p data-t="trustCopy">Use the output as decision support. Review the source evidence, treat hypotheses as tentative, and investigate gaps in coverage.</p></section>
+        <section class="surface"><h2 data-t="team">Team</h2><p>MindTech · Samsung Innovation Campus</p><p data-t="teamCopy">Individual team members have not been listed in the repository.</p></section>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to use DataTrace AI.</noscript>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

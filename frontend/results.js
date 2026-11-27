@@ -1,132 +1,334 @@
-const form = document.querySelector('#investigation');
-const problem = document.querySelector('#problem');
-const example = document.querySelector('#example');
-const submit = document.querySelector('#submit');
-const status = document.querySelector('#status');
-const retry = document.querySelector('#retry');
-const tableRegion = document.querySelector('#table-region');
-const findings = document.querySelector('#findings');
-const details = document.querySelector('#details');
-const outcome = document.querySelector('#outcome');
+import {USE_MOCK, getTestCases, runAllTests, runInvestigation} from './api.js';
+import {evaluationRows, exportRows, renderEvaluation} from './evaluation.js';
+import {translate} from './i18n.js';
+import {list, node, renderResult} from './resultView.js';
 
-let cases;
-let submittedProblem;
+const $ = (query) => document.querySelector(query);
+const root = document.documentElement;
+const form = $('#investigation');
+const run = $('#run');
+const evaluate = $('#evaluate');
+const stepIds = ['scope','retrieve','plan','checks','verify'];
+const scenarioIds = ['date_range','status_filter','duplicates'];
+const routeIds = ['investigate','evaluation','about'];
+const icons = {date_range:'◷', status_filter:'≡', duplicates:'▱', outside_scope:'↗'};
+const read = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(`datatrace-${key}`)) ?? fallback; }
+  catch { return fallback; }
+};
+const save = (key, value) => {
+  try { localStorage.setItem(`datatrace-${key}`, JSON.stringify(value)); }
+  catch { /* The application also works with storage unavailable. */ }
+};
 
-function normalize(value) {
-  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+let language = read('language', 'en') === 'ar' ? 'ar' : 'en';
+let theme = read('theme', 'light') === 'dark' ? 'dark' : 'light';
+let cases = [];
+let runs = [];
+const notes = read('evaluation-notes', {});
+let selectedCase;
+let lastInput;
+let lastResult;
+let lastCase;
+let messageKey;
+let statusKey = 'ready';
+let evaluationMessage;
+let stepStates = {};
+let toastTimer;
+const t = (key) => translate(language, key);
+
+function showRoute() {
+  const requested = window.location.hash.slice(1);
+  if (requested === 'main') return;
+  const route = routeIds.includes(requested) ? requested : 'investigate';
+  for (const id of routeIds) {
+    document.getElementById(id).hidden = id !== route;
+    const link = $(`nav a[href="#${id}"]`);
+    if (id === route) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
 }
 
-function fillList(id, entries, emptyMessage) {
-  const list = document.querySelector(id);
-  const lines = entries.length ? entries : [emptyMessage];
-  list.replaceChildren(...lines.map((line) => {
-    const item = document.createElement('li');
-    item.textContent = line;
-    return item;
+function showToast(key) {
+  const toast = $('#toast');
+  toast.textContent = t(key);
+  toast.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('visible'), 2600);
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('copied');
+  } catch { showToast('copyError'); }
+}
+
+function download(fileName, content, contentType) {
+  const url = URL.createObjectURL(new Blob([content], {type:contentType}));
+  const link = node('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function printResult() {
+  const closed = [...$('#result').querySelectorAll('details:not([open])')];
+  closed.forEach((detail) => { detail.open = true; });
+  window.addEventListener('afterprint', () => closed.forEach((detail) => { detail.open = false; }), {once:true});
+  window.print();
+}
+
+function showMessage(key) {
+  messageKey = key;
+  const message = $('#form-message');
+  message.hidden = !key;
+  message.textContent = key ? t(key) : '';
+  message.classList.toggle('error', key === 'requestError');
+}
+
+function setStatus(key) {
+  statusKey = key;
+  $('#run-status').textContent = t(key);
+  run.textContent = t(key === 'running' ? 'running' : 'run');
+}
+
+function renderSteps() {
+  $('#steps').replaceChildren(...stepIds.map((id, index) => {
+    const state = stepStates[id] ?? 'pending';
+    const step = node('li', `step ${state}`);
+    if (state === 'running') step.setAttribute('aria-current', 'step');
+    const marker = node('span', 'step-marker', state === 'done' ? '✓' : state === 'failed' ? '!' : String(index + 1));
+    marker.setAttribute('aria-hidden', 'true');
+    const name = node('span', 'step-name', t(`${id}Step`));
+    name.append(node('small', '', t(state)));
+    step.append(marker, name);
+    return step;
   }));
 }
 
-function showDetails(finding) {
-  document.querySelector('#details-title').textContent = finding.type;
-  document.querySelector('#details-record').textContent = finding.record;
-  document.querySelector('#details-description').textContent = finding.description;
-  renderOutcome(finding);
-  details.showModal();
-}
-
-function renderOutcome(finding, prefix = '') {
-  fillList(`#${prefix}checks`, (finding.checks ?? []).map(({name, result, detail}) =>
-    `${name} · ${result}. ${detail}`), 'No checks are available.');
-  fillList(`#${prefix}evidence`, (finding.evidence ?? []).map(({source, detail}) =>
-    `${source} · ${detail}`), 'No evidence is available.');
-  document.querySelector(`#${prefix}explanation`).textContent =
-    finding.explanation || 'No explanation is available.';
-}
-
-function renderFinding(finding) {
-  const row = document.createElement('tr');
-  for (const value of [finding.type, finding.record, finding.description]) {
-    row.insertCell().textContent = value;
+function renderExamples() {
+  $('#examples').replaceChildren();
+  $('#extra-examples').replaceChildren();
+  if (!USE_MOCK) return;
+  for (const [index, item] of cases.entries()) {
+    const compact = index >= 3;
+    const label = language === 'ar' ? item.ar?.title || item.title : item.title;
+    const description = language === 'ar' ? item.ar?.description || item.description : item.description;
+    const button = node('button', compact ? 'extra-case' : 'example');
+    button.type = 'button';
+    button.disabled = run.disabled;
+    button.setAttribute('aria-pressed', String(selectedCase === item.id));
+    const symbol = node('span', 'case-icon', icons[item.scenario] || '·');
+    symbol.setAttribute('aria-hidden','true');
+    const copy = node('span');
+    copy.append(node('strong','',label));
+    if (!compact) copy.append(node('small','muted',description));
+    button.append(symbol, copy);
+    button.addEventListener('click', () => {
+      selectedCase = item.id;
+      form.elements.problem.value = item.input.problem ?? '';
+      form.elements.kpi.value = item.input.kpi ?? '';
+      form.elements.reportA.value = item.input.report_a ?? '';
+      form.elements.reportB.value = item.input.report_b ?? '';
+      form.elements.dateRange.value = item.input.date_range ?? '';
+      form.elements.filters.value = item.input.filters ?? '';
+      showMessage();
+      for (const card of form.querySelectorAll('[aria-pressed]')) {
+        card.setAttribute('aria-pressed', String(card === button));
+      }
+    });
+    $(compact ? '#extra-examples' : '#examples').append(button);
   }
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = 'View details';
-  button.setAttribute('aria-label', `View details for ${finding.record}`);
-  button.addEventListener('click', () => showDetails(finding));
-  row.insertCell().append(button);
-  return row;
 }
 
-async function getCases() {
-  if (cases) return cases;
-  const response = await fetch(new URL('./sample-findings.json', import.meta.url));
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const loadedCases = await response.json();
-  if (!cases) {
-    for (const item of loadedCases) {
-      example.add(new Option(`${item.id} · ${item.label}`, item.id));
-    }
-    example.disabled = false;
-    document.querySelector('#example-help').textContent =
-      'Demo mode uses prepared results for the example problems.';
-    cases = loadedCases;
+function renderOutput() {
+  const target = $('#result');
+  const limitations = $('#limitations');
+  const localized = language === 'ar' ? lastCase?.ar : undefined;
+  if (!lastResult) {
+    const card = node('section', 'surface empty');
+    const motif = node('div', 'empty-icon', '⌕');
+    motif.setAttribute('aria-hidden', 'true');
+    card.append(motif, node('h2', '', t('emptyTitle')), node('p', 'muted', t('emptyCopy')));
+    target.replaceChildren(card);
+  } else {
+    target.replaceChildren(...renderResult(lastResult, {
+      t, language, localized, copy, print: printResult,
+      download: () => download('datatrace-investigation.json', JSON.stringify(lastResult, null, 2), 'application/json')
+    }));
   }
-  return cases;
+  limitations.replaceChildren();
+  const reported = list(localized?.limitations ?? lastResult?.limitations);
+  if (reported.length) {
+    const items = node('ul');
+    items.append(...reported.map((line) => node('li', '', line)));
+    limitations.append(items);
+  } else limitations.append(node('p', 'muted', t(lastResult ? 'missingLimit' : USE_MOCK ? 'demoLimit' : 'initialLimit')));
 }
 
-async function investigate(text) {
-  submit.disabled = true;
-  retry.hidden = true;
-  tableRegion.hidden = true;
-  outcome.hidden = true;
-  findings.replaceChildren();
-  status.textContent = 'Loading investigation…';
+function readInput() {
+  const source = new FormData(form);
+  const values = {};
+  for (const [control, key] of Object.entries({
+    problem:'problem', kpi:'kpi', dateRange:'date_range', filters:'filters', reportA:'report_a', reportB:'report_b'
+  })) {
+    const value = source.get(control).trim();
+    if (value !== '') values[key] = control.startsWith('report') ? Number(value) : value;
+  }
+  return values;
+}
 
+async function investigate(input) {
+  if (run.disabled) return;
+  run.disabled = true;
+  $('#retry').hidden = true;
+  renderExamples();
+  lastInput = input;
+  lastResult = undefined;
+  lastCase = undefined;
+  stepStates = USE_MOCK ? {} : {scope:'running'};
+  showMessage();
+  setStatus('running');
+  renderSteps();
+  renderOutput();
+  $('#result').setAttribute('aria-busy', 'true');
   try {
-    const availableCases = await getCases();
-    const match = availableCases.find((item) => normalize(item.problem) === normalize(text));
-    if (!match) {
-      status.textContent = 'No demo case matches this problem. Choose an example to see a sample investigation.';
-      return;
+    const data = await runInvestigation(input, {onStep(id, status) {
+      stepStates[id] = status;
+      renderSteps();
+    }});
+    lastResult = data;
+    if (USE_MOCK) {
+      lastCase = cases.find((item) =>
+        item.input.problem === input.problem && item.result.cause_code === data.cause_code);
     }
-    findings.append(...match.findings.map(renderFinding));
-    tableRegion.hidden = match.findings.length === 0;
-    if (match.outcome && match.findings.length === 0) {
-      renderOutcome(match.outcome, 'outcome-');
-      outcome.hidden = false;
-    }
-    status.textContent = match.findings.length === 0
-      ? 'No discrepancies found for this demo case.'
-      : `${match.findings.length} ${match.findings.length === 1 ? 'finding' : 'findings'} · ${match.id}`;
+    stepStates = Object.fromEntries(list(data.steps)
+      .filter((step) => stepIds.includes(step.id) && ['done','failed','skipped'].includes(step.status))
+      .map((step) => [step.id, step.status]));
+    for (const id of stepIds) stepStates[id] ??= 'skipped';
+    if (data.status === 'out_of_scope') showMessage('scopeMessage');
+    setStatus('completed');
   } catch {
-    status.textContent = 'Could not load the investigation.';
-    retry.hidden = false;
+    stepStates = Object.fromEntries(stepIds.map((id) => [id, stepStates[id] === 'running' ? 'failed' : stepStates[id] || 'skipped']));
+    if (!Object.values(stepStates).includes('failed')) stepStates.scope = 'failed';
+    setStatus('failed');
+    showMessage('requestError');
+    $('#retry').hidden = false;
   } finally {
-    submit.disabled = false;
+    run.disabled = false;
+    renderExamples();
+    renderSteps();
+    renderOutput();
+    $('#result').removeAttribute('aria-busy');
   }
+}
+
+function repaintEvaluation() {
+  renderEvaluation(evaluationRows(cases, runs), notes, {t, language, saveNote(id, value) {
+    notes[id] = value;
+    save('evaluation-notes', notes);
+  }});
+}
+
+function applySettings() {
+  root.lang = language;
+  root.dir = language === 'ar' ? 'rtl' : 'ltr';
+  root.dataset.theme = theme;
+  $('#language').textContent = language === 'ar' ? 'EN' : 'العربية';
+  $('#language').lang = language === 'ar' ? 'en' : 'ar';
+  $('#theme').setAttribute('aria-label', t('dark'));
+  $('#theme').setAttribute('aria-pressed', String(theme === 'dark'));
+  for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
+  for (const element of document.querySelectorAll('[data-aria]')) element.setAttribute('aria-label', t(element.dataset.aria));
+  for (const element of document.querySelectorAll('[data-placeholder]')) element.placeholder = t(element.dataset.placeholder);
+  $('#about-scope').replaceChildren(...scenarioIds.map((id) => node('li','',t(id))));
+  $('#about-steps').replaceChildren(...stepIds.map((id) => node('li','',t(`${id}Step`))));
+  if (evaluationMessage) $('#evaluation-status').textContent = t(evaluationMessage);
+  showMessage(messageKey);
+  setStatus(statusKey);
+  renderExamples();
+  renderSteps();
+  renderOutput();
+  repaintEvaluation();
 }
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (submit.disabled) return;
-  submittedProblem = problem.value.trim();
-  if (!submittedProblem) {
-    problem.setCustomValidity('Describe the KPI discrepancy.');
-    problem.reportValidity();
+  const input = readInput();
+  if (!Object.keys(input).length) {
+    showMessage('inputNeeded');
+    form.elements.problem.focus();
     return;
   }
-  investigate(submittedProblem);
+  investigate(input);
 });
+form.addEventListener('input', () => {
+  if (selectedCase) {
+    selectedCase = undefined;
+    renderExamples();
+  }
+  if (messageKey === 'inputNeeded') showMessage();
+});
+$('#retry').addEventListener('click', () => investigate(lastInput));
+$('#language').addEventListener('click', () => {
+  language = language === 'ar' ? 'en' : 'ar';
+  save('language', language);
+  applySettings();
+});
+$('#theme').addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  save('theme', theme);
+  root.dataset.theme = theme;
+  $('#theme').setAttribute('aria-pressed', String(theme === 'dark'));
+});
+evaluate.addEventListener('click', async () => {
+  evaluate.disabled = true;
+  $('#evaluation-progress').hidden = false;
+  const progress = $('#progress');
+  progress.max = cases.length || 1;
+  progress.value = 0;
+  evaluationMessage = 'running';
+  $('#evaluation-status').textContent = t(evaluationMessage);
+  runs = [];
+  repaintEvaluation();
+  try {
+    runs = await runAllTests({onProgress(completed, total) {
+      progress.max = total || 1;
+      progress.value = completed;
+      $('#evaluation-status').textContent = `${t('running')} ${completed} / ${total}`;
+    }});
+    evaluationMessage = runs.some((item) => item.error) ? 'testError' : 'completed';
+  } catch { evaluationMessage = 'testError'; }
+  finally {
+    $('#evaluation-status').textContent = t(evaluationMessage);
+    evaluate.disabled = false;
+    repaintEvaluation();
+  }
+});
+$('#csv').addEventListener('click', () => download('datatrace-evaluation.csv',
+  exportRows(evaluationRows(cases, runs), notes, t, language), 'text/csv;charset=utf-8'));
+window.addEventListener('hashchange', showRoute);
 
-retry.addEventListener('click', () => investigate(submittedProblem));
-problem.addEventListener('input', () => problem.setCustomValidity(''));
-example.addEventListener('change', () => {
-  const selected = cases.find((item) => item.id === example.value);
-  if (!selected) return;
-  problem.value = selected.problem;
-  problem.setCustomValidity('');
-});
-getCases().catch(() => {
-  document.querySelector('#example-help').textContent =
-    'Examples could not load. Reload the page, or submit a problem to retry.';
+$('#mode').dataset.t = USE_MOCK ? 'demo' : 'live';
+$('#mode').classList.toggle('demo', USE_MOCK);
+if (!USE_MOCK) {
+  $('#evaluation-intro').dataset.t = 'evaluationLive';
+  form.querySelector('[data-t="choose"]').dataset.t = 'heroCopy';
+}
+
+showRoute();
+applySettings();
+getTestCases().then((prepared) => {
+  cases = prepared;
+  renderExamples();
+  repaintEvaluation();
+}).catch(() => {
+  if (USE_MOCK) $('#examples-error').hidden = false;
+  $('#evaluation-progress').hidden = false;
+  evaluationMessage = 'testError';
+  $('#evaluation-status').textContent = t(evaluationMessage);
 });
