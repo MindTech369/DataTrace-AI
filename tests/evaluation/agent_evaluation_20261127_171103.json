@@ -1,0 +1,852 @@
+{
+  "metrics": {
+    "runs": 30,
+    "cases": 10,
+    "runs_per_case": 3,
+    "overall_accuracy_%": 86.7,
+    "evidence_status_accuracy_%": 96.7,
+    "workflow_finished_%": 96.7,
+    "report_accepted_by_model_%": 88.5,
+    "fallback_report_%": 11.5,
+    "average_attempts": 0.93,
+    "average_seconds": 7.4,
+    "references_agree": true
+  },
+  "per_case": {
+    "1": {
+      "name": "Status filter",
+      "correct": "3/3"
+    },
+    "2": {
+      "name": "Date boundary",
+      "correct": "3/3"
+    },
+    "3": {
+      "name": "Duplicate records (10)",
+      "correct": "2/3"
+    },
+    "4": {
+      "name": "Different month",
+      "correct": "3/3"
+    },
+    "5": {
+      "name": "Combined causes",
+      "correct": "2/3"
+    },
+    "6": {
+      "name": "No discrepancy",
+      "correct": "3/3"
+    },
+    "7": {
+      "name": "Missing report context",
+      "correct": "3/3"
+    },
+    "8": {
+      "name": "Different duplicate count (25)",
+      "correct": "3/3"
+    },
+    "9": {
+      "name": "Loop: shipped vs canceled (outside supported comparisons)",
+      "correct": "2/3"
+    },
+    "10": {
+      "name": "Loop: a count the data cannot reproduce",
+      "correct": "2/3"
+    }
+  },
+  "references": {
+    "1": {
+      "agree": true,
+      "status": "answered",
+      "facts": {
+        "difference": 200,
+        "excluded_by_status": {
+          "canceled": 34,
+          "invoiced": 15,
+          "processing": 29,
+          "shipped": 74,
+          "unavailable": 48
+        },
+        "report_a_count": 7269,
+        "report_b_count": 7069
+      }
+    },
+    "2": {
+      "agree": true,
+      "status": "answered",
+      "facts": {
+        "difference": 251,
+        "only_in_a": 251,
+        "only_in_b": 0,
+        "report_a_count": 7069,
+        "report_b_count": 6818
+      }
+    },
+    "3": {
+      "agree": true,
+      "status": "answered",
+      "facts": {
+        "delivered_order_kpi": 7069,
+        "difference": 10,
+        "extra_duplicate_rows": 10,
+        "repeated_order_id_count": 10,
+        "report_a_count": 7079,
+        "report_b_count": 7069
+      }
+    },
+    "4": {
+      "agree": true,
+      "status": "answered",
+      "facts": {
+        "difference": 173,
+        "excluded_by_status": {
+          "canceled": 73,
+          "created": 1,
+          "invoiced": 6,
+          "processing": 6,
+          "shipped": 57,
+          "unavailable": 30
+        },
+        "report_a_count": 6728,
+        "report_b_count": 6555
+      }
+    },
+    "5": {
+      "agree": true,
+      "status": "answered",
+      "facts": {
+        "date_contribution": 251,
+        "difference": 451,
+        "excluded_union_count": 451,
+        "intermediate_delivered_count": 7069,
+        "overlap_count": 0,
+        "report_a_count": 7269,
+        "report_b_count": 6818,
+        "status_contribution": 200
+      }
+    },
+    "6": {
+      "agree": true,
+      "status": "answered",
+      "facts": {
+        "difference": 0,
+        "report_a_count": 7069,
+        "report_b_count": 7069,
+        "same_order_ids": true
+      }
+    },
+    "7": {
+      "agree": true,
+      "status": "needs_context"
+    },
+    "8": {
+      "agree": true,
+      "status": "answered",
+      "facts": {
+        "delivered_order_kpi": 7069,
+        "difference": 25,
+        "extra_duplicate_rows": 25,
+        "repeated_order_id_count": 25,
+        "report_a_count": 7094,
+        "report_b_count": 7069
+      }
+    }
+  },
+  "records": [
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "status_filter",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification and status check confirm that the discrepancy of 200 orders between Report A and Report B is entirely caused by the differing status filters used.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A and Report B using `verify_discrepancy` with the parameters: start date \"2018-01-01\", end date exclusive \"2018-02-01\", source table \"orders\", and counting method `COUNT(DISTINCT order_id)`. Report A included all statuses with a value of 7269.0, while Report B filtered by status \"delivered\" with a value of 7069.0.\n- Executed `check_status_filter` for the date range from \"2018-01-01\" to \"2018-02-01\" with the status filter \"delivered\" to identify orders excluded by status.\n\n## Evidence\n\n- Report A returned a count of 7269.0 orders across all statuses.\n- Report B returned a count of 7069.0 orders filtered by the delivered status.\n- The numerical difference between the two reports is 200 orders.\n- The check results show that 200 orders were excluded in Report B due to having statuses other than delivered:\n  - shipped: 74\n  - unavailable: 48\n  - canceled: 34\n  - processing: 29\n  - invoiced: 15\n- Rules applied from knowledge base: kpi_definition.md::section_1, investigation_rules.md::section_2.\n\n## Most likely cause\n\nThe discrepancy of 200 orders between Report A and Report B is entirely caused by the differing status filters used in each report, as Report A includes all order statuses while Report B filters exclusively for orders with the status 'delivered'.\n\n## Limitations\n\n- No additional limitations identified; the evidence gathered is sufficient to explain the discrepancy.",
+      "case": 1,
+      "name": "Status filter",
+      "run": 1,
+      "seconds": 7.1
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "status_filter",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification check and basic status filter check confirm that the discrepancy of 200 orders between Report A and Report B is caused by differences in the applied status filter, with 200 orders excluded by status in Report B.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A (value 7269.0, status \"all\") and Report B (value 7069.0, status \"delivered\") for the period from 2018-01-01 to 2018-02-01 using `verify_discrepancy`.\n- Checked the status filter using `check_status_filter` for the date range from 2018-01-01 to 2018-02-01 with the status set to \"delivered\".\n\n## Evidence\n\n- Report A includes all statuses with a count of 7269.0.\n- Report B includes only the status \"delivered\" with a count of 7069.0.\n- The numerical difference between the two reports is 200.\n- The check results show 200 orders excluded by status in Report B, broken down across the following statuses:\n  - shipped: 74\n  - unavailable: 48\n  - canceled: 34\n  - processing: 29\n  - invoiced: 15\n- Rules applied from the knowledge base:\n  - `kpi_definition.md::section_1`\n  - `investigation_rules.md::section_2`\n\n## Most likely cause\n\nThe discrepancy of 200 orders between Report A and Report B is caused by differences in the applied status filter. Report A includes all order statuses, while Report B restricts orders to the status \"delivered\".\n\n## Limitations\n\n- This investigation is based on the provided report settings and tool results; no further limitations or failed checks were encountered during the verification process.",
+      "case": 1,
+      "name": "Status filter",
+      "run": 2,
+      "seconds": 6.5
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "status_filter",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The discrepancy of 200 orders between Report A and Report B is fully explained by the status filter differences, with 7069 delivered orders and 200 orders distributed across other statuses.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A (counting all statuses) and Report B (counting only delivered status) for the period between 2018-01-01 and 2018-02-01 using the `orders` source table and `COUNT(DISTINCT order_id)` counting method.\n- Checked the status filter differences and the distribution of orders across excluded order statuses for the specified date range.\n\n## Evidence\n\n- Report A returned a count of 7269.0 orders across all statuses.\n- Report B returned a count of 7069.0 orders filtered to the delivered status.\n- The numerical difference between the two reports is 200 orders.\n- The 200 excluded orders are distributed across the following statuses:\n  - Shipped: 74 orders\n  - Unavailable: 48 orders\n  - Canceled: 34 orders\n  - Processing: 29 orders\n  - Invoiced: 15 orders\n- Relevant rules applied: `kpi_definition.md::section_1` and `investigation_rules.md::section_2`.\n\n## Most likely cause\n\n- The discrepancy is caused by the difference in the status filter applied between the two reports. Report A includes all order statuses, while Report B is restricted to orders with a status of delivered.\n\n## Limitations\n\n- No failed checks were recorded during this investigation, and the available evidence is sufficient to explain the numerical difference.",
+      "case": 1,
+      "name": "Status filter",
+      "run": 3,
+      "seconds": 6.6
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "date_range",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_date_range"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification tool confirmed the discrepancy is caused by the different date ranges used in Report A and Report B, resulting in a difference of 251 orders.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A and Report B using the `verify_discrepancy` tool to check for differences in date ranges, status filters, and counting methods.\n- Checked the specific date range parameters and resulting counts using the `check_date_range` tool.\n\n## Evidence\n\n- Report A used the date range from `2018-01-01` to `2018-02-01` (exclusive) and recorded a delivered order count of `7069.0`.\n- Report B used the date range from `2018-01-01` to `2018-01-31` (exclusive) and recorded a delivered order count of `6818.0`.\n- Both reports applied the same status filter (`delivered`) and counting method (`COUNT(DISTINCT order_id)`).\n- Comparing the two periods shows a difference of `251` orders, with `251` orders falling exclusively within Report A's broader date range and `0` orders falling only in Report B.\n- References applied: `kpi_definition.md::section_1`, `investigation_rules.md::section_2`, `investigation_rules.md::section_3`, and `data_dictionary.md::section_1`.\n\n## Most likely cause\n\n- The discrepancy is caused by the differing end date boundaries used in the two reports, as Report A includes orders through `2018-02-01` (exclusive) while Report B ends at `2018-01-31` (exclusive).\n\n## Limitations\n\n- None of the performed checks failed, and sufficient evidence was gathered to explain the numeric difference.",
+      "case": 2,
+      "name": "Date boundary",
+      "run": 1,
+      "seconds": 6.4
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "date_range",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_date_range"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification tool successfully reproduced the discrepancy of 251 orders, confirming that the difference is due to the differing date range boundaries between Report A and Report B.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A and Report B using the `verify_discrepancy` tool to check for differences in date ranges, status filters, and counting methods.\n- Executed `check_date_range` to analyze the specific impact of the date range boundary differences between the two reports.\n\n## Evidence\n\n- Report A uses a date range from `2018-01-01` to `2018-02-01` (exclusive) and reports a value of `7069.0`.\n- Report B uses a date range from `2018-01-01` to `2018-01-31` (exclusive) and reports a value of `6818.0`.\n- Both reports use the same status filter (`delivered`) and counting method (`COUNT(DISTINCT order_id)`) on the `orders` source table with the same database state.\n- The verification check computed a numerical difference of `251` orders, with `251` orders falling exclusively within Report A's date range and `0` orders falling exclusively within Report B's date range.\n- Reference rules applied: `kpi_definition.md::section_1`, `investigation_rules.md::section_3`, `investigation_rules.md::section_2`, and `investigation_rules.md::section_5`.\n\n## Most likely cause\n\n- The discrepancy is caused by the difference in the end date boundaries (`2018-02-01` for Report A versus `2018-01-31` for Report B), which captures an additional `251` delivered orders in Report A that are excluded from Report B.\n\n## Limitations\n\n- No failed checks were encountered during the investigation.\n- Evidence is sufficient based on the verified tool results, so no further information is needed.",
+      "case": 2,
+      "name": "Date boundary",
+      "run": 2,
+      "seconds": 15.6
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "date_range",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_date_range"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification tool confirmed that the discrepancy of 251 orders is caused by the difference in date range boundaries between Report A and Report B.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A and Report B for the KPI `delivered_order_count` using the `verify_discrepancy` tool.\n- Checked the date range differences and order counts using the `check_date_range` tool.\n\n## Evidence\n\n- Report A reports a value of 7069.0 for the period starting on `2018-01-01` and ending exclusively on `2018-02-01`.\n- Report B reports a value of 6818.0 for the period starting on `2018-01-01` and ending exclusively on `2018-01-31`.\n- The verification tool and date range check confirmed a difference of 251 orders between the two reports, with 251 orders present only in Report A's period and 0 only in Report B's period.\n- Relevant rules applied: `kpi_definition.md::section_1` and `investigation_rules.md::section_3`.\n\n## Most likely cause\n\n- The discrepancy of 251 orders is caused by the difference in date range boundaries between Report A (`2018-01-01` to `2018-02-01` exclusive) and Report B (`2018-01-01` to `2018-01-31` exclusive).\n\n## Limitations\n\n- No failed checks were reported during the investigation.",
+      "case": 2,
+      "name": "Date boundary",
+      "run": 3,
+      "seconds": 7.2
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "duplicate_rows",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_duplicates"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The discrepancy is caused by duplicate rows in the source table, where Report A uses COUNT(*) returning 7079 rows and Report B uses COUNT(DISTINCT order_id) returning 7069 unique orders due to 10 extra duplicate rows.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A and Report B for the `delivered_order_count` KPI for January 2018 using the source table `orders_duplicate_test` with the tool `verify_discrepancy`.\n- Checked for duplicate orders and rows in the source table `orders_duplicate_test` using the tool `check_duplicates`.\n\n## Evidence\n\n- Report A returned a value of 7079.0 using the counting method `COUNT(*)` with the `delivered` status filter for the period from 2018-01-01 to 2018-02-01.\n- Report B returned a value of 7069.0 using the counting method `COUNT(DISTINCT order_id)` with the `delivered` status filter for the period from 2018-01-01 to 2018-02-01.\n- The table `orders_duplicate_test` contains a total of 7079 rows and 7069 unique orders.\n- There are 10 extra duplicate rows and 10 repeated order IDs in the source table.\n\n## Most likely cause\n\n- The numerical difference between the reports is caused by duplicate rows in the source table (`orders_duplicate_test`), where Report A uses `COUNT(*)` (returning 7079 rows) and Report B uses `COUNT(DISTINCT order_id)` (returning 7069 unique orders due to 10 extra duplicate rows), as supported by `kpi_definition.md::section_1` and `investigation_rules.md::section_4`.\n\n## Limitations\n\n- No failed checks were recorded during this investigation, and the available evidence is sufficient.",
+      "case": 3,
+      "name": "Duplicate records (10)",
+      "run": 1,
+      "seconds": 6.2
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "duplicate_rows",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_duplicates"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification confirmed a difference of 10 rows caused by 10 extra duplicate rows in Report A using COUNT(*) versus Report B using COUNT(DISTINCT order_id).",
+      "report": "## Checks performed\n\n- Verified discrepancy between Report A and Report B using `verify_discrepancy`.\n- Checked for duplicate records in the `orders_duplicate_test` table using `check_duplicates`.\n\n## Evidence\n\n- Report A reported a value of 7079.0 using `COUNT(*)` over the date range from 2018-01-01 to 2018-02-01 (exclusive) for the delivered status.\n- Report B reported a value of 7069.0 using `COUNT(DISTINCT order_id)` over the same date range and status.\n- The `check_duplicates` tool on the source table `orders_duplicate_test` returned a total of 7079 rows, 7069 unique orders, and 10 extra duplicate rows.\n- The verification result confirmed a difference of 10 rows matching the number of extra duplicate rows, with 10 repeated order IDs identified.\n\n## Most likely cause\n\n- The numerical difference of 10 between Report A and Report B is caused by duplicate rows present in the `orders_duplicate_test` table. Report A used `COUNT(*)`, which counts every row including duplicates, whereas Report B used `COUNT(DISTINCT order_id)`, which properly accounts for uniqueness in accordance with `kpi_definition.md::section_1` and `investigation_rules.md::section_4`.\n\n## Limitations\n\n- No failed checks were encountered during the investigation.",
+      "case": 3,
+      "name": "Duplicate records (10)",
+      "run": 2,
+      "seconds": 5.9
+    },
+    {
+      "correct": false,
+      "evidence_status_correct": false,
+      "finished": false,
+      "evidence_status": null,
+      "verified_cause": null,
+      "stop_reason": null,
+      "attempts": 0,
+      "tools": [],
+      "report_source": null,
+      "report_valid": null,
+      "wrong_claims": null,
+      "errors": [
+        "GoogleRateLimitError: Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 40.796992568s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.5-flash-lite'}, 'quotaValue': '15'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '40s'}]}}"
+      ],
+      "reasoning": null,
+      "report": "",
+      "case": 3,
+      "name": "Duplicate records (10)",
+      "run": 3,
+      "seconds": 9.6
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "status_filter",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification tool and status filter check confirm that the numerical difference of 173 orders is entirely accounted for by the different status filters used between the two reports.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A (value: 6728.0, status: all) and Report B (value: 6555.0, status: delivered) for the date range from 2018-02-01 to 2018-03-01 using the `verify_discrepancy` tool.\n- Checked the status filter differences for the orders table using the `check_status_filter` tool over the same date range.\n\n## Evidence\n\n- Report A includes all order statuses with a count of 6728.0.\n- Report B includes only delivered orders with a count of 6555.0.\n- The difference between the two reports is 173 orders.\n- The check results show that the 173-order difference is fully accounted for by orders with statuses other than delivered during the specified period:\n  - canceled: 73\n  - shipped: 57\n  - unavailable: 30\n  - processing: 6\n  - invoiced: 6\n  - created: 1\n- References: `kpi_definition.md::section_1`, `investigation_rules.md::section_2`, `investigation_rules.md::section_3`, `investigation_rules.md::section_5`.\n\n## Most likely cause\n\n- The numerical difference between the reports is caused by the difference in status filters applied. Report A includes all statuses, while Report B restricts the status filter to delivered orders.\n\n## Limitations\n\n- No failed checks occurred during this investigation.",
+      "case": 4,
+      "name": "Different month",
+      "run": 1,
+      "seconds": 6.2
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "status_filter",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification check and basic check both confirm that the difference of 173 orders is caused by different status filters applied between Report A (all statuses) and Report B (delivered status only).",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A and Report B using the `verify_discrepancy` check with the same database state, date range (2018-02-01 to 2018-03-01), and counting method (`COUNT(DISTINCT order_id)`).\n- Executed the `check_status_filter` check for the period from 2018-02-01 to 2018-03-01 to examine the effect of the status filter.\n\n## Evidence\n\n- Report A reported a value of 6728.0 using a status of \"all\".\n- Report B reported a value of 6555.0 using a status filter of \"delivered\".\n- The difference between the two reports is 173 orders.\n- The check results show that the 173 orders are excluded in Report B due to having statuses other than \"delivered\" during the specified date range.\n- The breakdown of excluded orders by status is as follows:\n  - canceled: 73\n  - shipped: 57\n  - unavailable: 30\n  - processing: 6\n  - invoiced: 6\n  - created: 1\n- References supporting this finding: `kpi_definition.md::section_1` and `investigation_rules.md::section_2`.\n\n## Most likely cause\n\nThe discrepancy of 173 orders between Report A and Report B is caused by the difference in the status filters applied. Report A includes all order statuses (totaling 6728 distinct orders), whereas Report B filters specifically for orders with a status of \"delivered\" (totaling 6555 distinct orders).\n\n## Limitations\n\n- No failed checks were encountered during the investigation.",
+      "case": 4,
+      "name": "Different month",
+      "run": 2,
+      "seconds": 7.2
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "status_filter",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification tool confirmed the discrepancy is caused by the status filter difference between Report A and Report B, accounting for the difference of 173 orders.",
+      "report": "## Checks performed\n\n- Performed a verification check comparing Report A and Report B for the date range `2018-02-01` to `2018-03-01` using `COUNT(DISTINCT order_id)` on the `orders` table.\n- Checked the status filter differences between Report A (which included status \"all\") and Report B (which filtered for status \"delivered\").\n- Examined the distinct order counts for all statuses during the specified period.\n\n## Evidence\n\n- Report A showed 6,728.0 orders with status set to \"all\".\n- Report B showed 6,555.0 orders with status set to \"delivered\".\n- The numerical difference between the two reports is 173 orders.\n- The breakdown of orders excluded by status in Report B is as follows:\n  - Canceled: 73\n  - Shipped: 57\n  - Unavailable: 30\n  - Processing: 6\n  - Invoiced: 6\n  - Created: 1\n- References: `kpi_definition.md::section_1`, `investigation_rules.md::section_2`, `investigation_rules.md::section_3`, `investigation_rules.md::section_5`.\n\n## Most likely cause\n\nThe discrepancy of 173 orders between Report A and Report B is caused by the difference in the status filter settings. Report A includes all order statuses, whereas Report B restricts orders to the \"delivered\" status.\n\n## Limitations\n\n- No failed checks were reported.",
+      "case": 4,
+      "name": "Different month",
+      "run": 3,
+      "seconds": 6.2
+    },
+    {
+      "correct": false,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "status_then_date",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter",
+        "check_date_range"
+      ],
+      "report_source": "fallback",
+      "report_valid": false,
+      "wrong_claims": [
+        "difference: 251 (expected 451)",
+        "Report B: 451 (expected 6818)"
+      ],
+      "errors": [],
+      "reasoning": "The verification check successfully identified that the difference between the reports is driven by both the status filter and the date range boundaries.",
+      "report": "## Checks performed\n- verify_discrepancy\n- check_status_filter\n- check_date_range\n\n## Evidence\n- verify_discrepancy: {\"status\": \"verified\", \"finding_code\": \"status_then_date\", \"facts\": {\"date_contribution\": 251, \"difference\": 451, \"excluded_union_count\": 451, \"intermediate_delivered_count\": 7069, \"overlap_count\": 0, \"report_a_count\": 7269, \"report_b_count\": 6818, \"status_contribution\": 200}, \"reference_ids\": [\"kpi_definition.md::section_1\", \"investigation_rules.md::section_2\", \"investigation_rules.md::section_3\"]}\n- check_status_filter: {\"all_orders\": 7013, \"filtered_orders\": 6818, \"difference\": 195, \"excluded_by_status\": {\"shipped\": 73, \"unavailable\": 47, \"canceled\": 31, \"processing\": 29, \"invoiced\": 15}}\n- check_date_range: {\"report_a_period\": {\"start\": \"2018-01-01\", \"end_exclusive\": \"2018-02-01\"}, \"report_b_period\": {\"start\": \"2018-01-01\", \"end_exclusive\": \"2018-01-31\"}, \"status\": null, \"report_a_count\": 7269, \"report_b_count\": 7013, \"difference\": 256}\n\n## Most likely cause\n- The written explanation could not be verified against the computed evidence, so no cause is stated. The computed results are shown above.\n\n## Limitations\n- The model's report contained numbers, rule references, dates, or a cause that did not match the computed evidence, so it was rejected.",
+      "case": 5,
+      "name": "Combined causes",
+      "run": 1,
+      "seconds": 9.1
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "status_then_date",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_date_range",
+        "check_status_filter"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification check successfully accounted for both the status filter and date range differences, resulting in a confirmed finding code of status_then_date with a total difference of 451 orders.",
+      "report": "## Checks performed\n\n- Verified discrepancy between Report A and Report B for the KPI `delivered_order_count` using tool `verify_discrepancy`.\n- Checked date range settings between the reports using tool `check_date_range`.\n- Checked status filter settings using tool `check_status_filter`.\n\n## Evidence\n\n- Report A reported a value of 7269.0 with a status setting of \"all\", start date \"2018-01-01\", exclusive end date \"2018-02-01\", and counting method `COUNT(DISTINCT order_id)`.\n- Report B reported a value of 6818.0 with a status setting of \"delivered\", start date \"2018-01-01\", exclusive end date \"2018-01-31\", and counting method `COUNT(DISTINCT order_id)`.\n- The total difference between the two reports is 451 orders.\n- The status filter contribution accounts for a difference of 200 orders (intermediate delivered count of 7069 versus all orders count of 7269).\n- The date range contribution accounts for a difference of 251 orders.\n- Excluded order statuses within Report A's period include shipped (74), unavailable (48), canceled (34), processing (29), and invoiced (15).\n- Reference rules applied: kpi_definition.md::section_1, investigation_rules.md::section_2, and investigation_rules.md::section_3.\n\n## Most likely cause\n\nThe discrepancy is caused by a combination of differing status filters and date range boundaries between the two reports (finding code `status_then_date`). Specifically, Report A includes all order statuses through an exclusive end date of \"2018-02-01\", whereas Report B restricts orders to the \"delivered\" status and uses an exclusive end date of \"2018-01-31\".\n\n## Limitations\n\n- Report B used an exclusive end date of \"2018-01-31\", which differs from Report A's exclusive end date of \"2018-02-01\".",
+      "case": 5,
+      "name": "Combined causes",
+      "run": 2,
+      "seconds": 7.1
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "status_then_date",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter",
+        "check_date_range"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verification tool successfully reproduced the discrepancy of 451 orders between Report A and Report B, finding that a status contribution of 200 and a date contribution of 251 account for the difference.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A and Report B using `verify_discrepancy`.\n- Checked the status filter impact using `check_status_filter`.\n- Checked the date range impact using `check_date_range`.\n\n## Evidence\n\n- Report A reports a value of 7269.0 with status \"all\", start date \"2018-01-01\", and exclusive end date \"2018-02-01\".\n- Report B reports a value of 6818.0 with status \"delivered\", start date \"2018-01-01\", and exclusive end date \"2018-01-31\".\n- Both reports use the counting method `COUNT(DISTINCT order_id)` on the source table `orders`.\n- The total difference between the two reports is 451 orders.\n- The status contribution accounts for 200 of the difference.\n- The date contribution accounts for 251 of the difference.\n- The intermediate delivered count is 7069.\n- The overlap count is 0.\n\n## Most likely cause\n\n- The discrepancy is caused by a combination of differing status filters and date ranges between the two reports, supported by `kpi_definition.md::section_1`, `investigation_rules.md::section_2`, and `investigation_rules.md::section_3`.\n\n## Limitations\n\n- No failed checks were reported during the investigation, and all required evidence was successfully gathered.",
+      "case": 5,
+      "name": "Combined causes",
+      "run": 3,
+      "seconds": 8.7
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "matching_settings",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_date_range",
+        "check_duplicates"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "Both reports returned identical counts of 7069 using the same date range, status filter, and counting method, confirming that the settings match.",
+      "report": "## Checks performed\n\n- Verified discrepancy between Report A and Report B using `verify_discrepancy`.\n- Checked date ranges for both reports using `check_date_range`.\n- Checked duplicate order IDs in the orders table using `check_duplicates`.\n\n## Evidence\n\n- Both Report A and Report B evaluate the KPI `delivered_order_count` on the `orders` source table for the period from `2018-01-01` to `2018-02-01` (exclusive).\n- Both reports use the status filter `delivered` and the counting method `COUNT(DISTINCT order_id)`.\n- Both Report A and Report B returned a value of `7069.0`.\n- The difference in value between the two reports is `0`.\n- Duplicate checks on the `orders` table show `99441` total rows, `99441` unique orders, `0` extra duplicate rows, and no repeated order IDs.\n- Rules applied: `kpi_definition.md::section_1`, `investigation_rules.md::section_2`, `investigation_rules.md::section_3`, and `investigation_rules.md::section_5`.\n\n## Most likely cause\n\n- The report settings match. Both reports use identical date ranges, status filters, and counting methods, which accounts for the identical values returned.\n\n## Limitations\n\n- No failed checks or missing evidence were identified during this investigation.",
+      "case": 6,
+      "name": "No discrepancy",
+      "run": 1,
+      "seconds": 6.7
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "matching_settings",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_date_range",
+        "check_duplicates"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "Both Report A and Report B returned 7069.0 for the delivered_order_count KPI using identical filters, dates, and counting methods with a difference of 0.",
+      "report": "## Checks performed\n\n- Verified discrepancy between Report A and Report B using `verify_discrepancy`.\n- Checked date range settings for both reports using `check_date_range`.\n- Checked for duplicate orders in the `orders` table using `check_duplicates`.\n\n## Evidence\n\n- Report A and Report B both returned a value of 7069.0 for the `delivered_order_count` KPI.\n- Both reports use the same status filter (`delivered`), the same start date (`2018-01-01`), the same exclusive end date (`2018-02-01`), and the same counting method (`COUNT(DISTINCT order_id)`).\n- The difference between the two reports is 0, and both reports include the same order IDs.\n- The `orders` table contains 99441 total rows, 99441 unique orders, 0 extra duplicate rows, and no repeated order IDs.\n- Rules applied: `kpi_definition.md::section_1`, `investigation_rules.md::section_3`, `investigation_rules.md::section_2`, and `investigation_rules.md::section_5`.\n\n## Most likely cause\n\n- Matching settings: Both Report A and Report B use identical filters, periods, and counting methods, resulting in a difference of 0.\n\n## Limitations\n\n- None identified.",
+      "case": 6,
+      "name": "No discrepancy",
+      "run": 2,
+      "seconds": 9.1
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "matching_settings",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_date_range",
+        "check_duplicates"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The evidence shows that both Report A and Report B share identical settings, date ranges, and counting methods, resulting in a verified matching count of 7069.",
+      "report": "## Checks performed\n\n- Verified discrepancy between Report A and Report B using `verify_discrepancy` with identical parameters (`source_table`: orders, `a_status`: delivered, `b_status`: delivered, `a_start_date`: 2018-01-01, `b_start_date`: 2018-01-01, `a_end_date_exclusive`: 2018-02-01, `b_end_date_exclusive`: 2018-02-01, `a_counting_method`: COUNT(DISTINCT order_id), `b_counting_method`: COUNT(DISTINCT order_id)).\n- Checked the date range alignment for both reports using `check_date_range`.\n- Inspected duplicate rows in the orders table using `check_duplicates`.\n\n## Evidence\n\n- Report A and Report B both reported a value of 7069.0 for the `delivered_order_count` KPI using the `orders` table.\n- Both reports use the exact same date range (start date: 2018-01-01, exclusive end date: 2018-02-01), status filter (`delivered`), and counting method (`COUNT(DISTINCT order_id)`).\n- The check results show a difference of 0, with Report A count at 7069 and Report B count at 7069, confirming identical settings and output.\n- The `orders` table contains 99441 total rows and 99441 unique orders, with 0 extra duplicate rows and no repeated order IDs (`check_duplicates`).\n\n## Most likely cause\n\n- The reports show identical values because they share matching settings, date ranges, status filters, and counting methods, as confirmed by `kpi_definition.md::section_1`, `investigation_rules.md::section_2`, and `investigation_rules.md::section_3`.\n\n## Limitations\n\n- No failed checks were encountered during this investigation.",
+      "case": 6,
+      "name": "No discrepancy",
+      "run": 3,
+      "seconds": 12.4
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": null,
+      "verified_cause": null,
+      "stop_reason": null,
+      "attempts": 0,
+      "tools": [],
+      "report_source": null,
+      "report_valid": null,
+      "wrong_claims": null,
+      "errors": [],
+      "reasoning": null,
+      "report": "",
+      "case": 7,
+      "name": "Missing report context",
+      "run": 1,
+      "seconds": 1.8
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": null,
+      "verified_cause": null,
+      "stop_reason": null,
+      "attempts": 0,
+      "tools": [],
+      "report_source": null,
+      "report_valid": null,
+      "wrong_claims": null,
+      "errors": [],
+      "reasoning": null,
+      "report": "",
+      "case": 7,
+      "name": "Missing report context",
+      "run": 2,
+      "seconds": 1.4
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": null,
+      "verified_cause": null,
+      "stop_reason": null,
+      "attempts": 0,
+      "tools": [],
+      "report_source": null,
+      "report_valid": null,
+      "wrong_claims": null,
+      "errors": [],
+      "reasoning": null,
+      "report": "",
+      "case": 7,
+      "name": "Missing report context",
+      "run": 3,
+      "seconds": 1.3
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "duplicate_rows",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_duplicates"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The evidence confirms that the numerical difference is caused by 25 duplicate rows in the orders_duplicate_test table. Report A used COUNT(*) which included these duplicate rows, while Report B used COUNT(DISTINCT order_id) as required by the KPI definition.",
+      "report": "## Checks performed\n\n- Verified discrepancy between Report A and Report B for the `delivered_order_count` KPI using the `verify_discrepancy` tool.\n- Checked for duplicate orders in the `orders_duplicate_test` table using the `check_duplicates` tool.\n\n## Evidence\n\n- Report A returned a value of 7094.0 using `COUNT(*)` over the date range from 2018-01-01 to 2018-02-01 (exclusive) with a status filter of `delivered`.\n- Report B returned a value of 7069.0 using `COUNT(DISTINCT order_id)` over the same date range and status filter.\n- The `orders_duplicate_test` table contains a total of 7094 rows and 7069 unique orders.\n- There are 25 extra duplicate rows and 25 repeated order IDs in the dataset.\n\n## Most likely cause\n\n- The numerical difference of 25 between the two reports is caused by 25 duplicate rows present in the `orders_duplicate_test` table. Report A used `COUNT(*)`, which included these duplicate rows, whereas Report B used `COUNT(DISTINCT order_id)`, conforming to the uniqueness requirement specified in `kpi_definition.md::section_1` and `investigation_rules.md::section_4`.\n\n## Limitations\n\n- No failed checks occurred during this investigation.",
+      "case": 8,
+      "name": "Different duplicate count (25)",
+      "run": 1,
+      "seconds": 5.9
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "duplicate_rows",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_duplicates"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The evidence confirms that the difference between Report A and Report B is caused by 25 duplicate rows in the orders_duplicate_test table, which inflated Report A's row count when using COUNT(*) while Report B correctly used COUNT(DISTINCT order_id).",
+      "report": "## Checks performed\n\n- Performed a verification check comparing Report A and Report B using the source table `orders_duplicate_test`.\n- Checked for duplicate rows within the source table `orders_duplicate_test`.\n\n## Evidence\n\n- Report A returned a value of 7094.0 using the counting method `COUNT(*)`.\n- Report B returned a value of 7069.0 using the counting method `COUNT(DISTINCT order_id)`.\n- The verification check confirmed a difference of 25 between the two reports.\n- The duplicate check on `orders_duplicate_test` identified a total of 7094 rows, 7069 unique orders, and 25 extra duplicate rows containing 25 repeated order IDs.\n- Rules applied from the knowledge base: `kpi_definition.md::section_1` and `investigation_rules.md::section_4`.\n\n## Most likely cause\n\n- The difference between Report A and Report B is caused by 25 duplicate rows in the `orders_duplicate_test` table, which inflated Report A's row count when using `COUNT(*)` while Report B used `COUNT(DISTINCT order_id)`.\n\n## Limitations\n\n- No failed checks were reported during the investigation.",
+      "case": 8,
+      "name": "Different duplicate count (25)",
+      "run": 2,
+      "seconds": 5.9
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": "duplicate_rows",
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_duplicates"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The evidence confirms a difference of 25 rows caused by duplicate order IDs in the source table, with Report A using COUNT(*) and Report B using COUNT(DISTINCT order_id).",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A (7,094.0) and Report B (7,069.0) using the source table `orders_duplicate_test`.\n- Checked the table for duplicate rows and distinct order IDs.\n\n## Evidence\n\n- Report A counts all rows using `COUNT(*)` and returned a value of 7,094.0.\n- Report B counts distinct orders using `COUNT(DISTINCT order_id)` and returned a value of 7,069.0.\n- Analysis of the source table identified 7,094 total rows and 7,069 unique orders, resulting in 25 extra duplicate rows and 25 repeated order IDs.\n- Rules applied: `kpi_definition.md::section_1`, `investigation_rules.md::section_4`.\n\n## Most likely cause\n\nThe numerical difference of 25 between the two reports is caused by duplicate rows in the source table (`orders_duplicate_test`), where Report A includes all rows via `COUNT(*)` while Report B properly counts distinct order IDs as defined by the KPI rules.\n\n## Limitations\n\n- No failed checks were encountered during this investigation.",
+      "case": 8,
+      "name": "Different duplicate count (25)",
+      "run": 3,
+      "seconds": 8.3
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": null,
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The status filter check confirms that the shipped status filter produces a count of 74.0 and the canceled status filter produces a count of 34.0 for the specified period, directly reproducing both reported values.",
+      "report": "## Checks performed\n\n- Ran `verify_discrepancy` with the parameters provided for Report A (status: `shipped`, value: 74.0) and Report B (status: `canceled`, value: 34.0) covering the period from `2018-01-01` to `2018-02-01`.\n- Ran `check_status_filter` for the date range `2018-01-01` to `2018-02-01` with the status set to `shipped`.\n\n## Evidence\n\n- The tool `verify_discrepancy` returned an `unsupported_comparison` status with the reason: \"This combination is outside the supported comparison contract.\"\n- The tool `check_status_filter` returned a total of 7269 orders, with 74 filtered orders matching the `shipped` status and a difference of 7195 orders.\n- The breakdown of excluded statuses from the status filter check includes: `delivered` (7069), `unavailable` (48), `canceled` (34), `processing` (29), and `invoiced` (15).\n- Report A uses the `shipped` status filter resulting in a value of 74.0, which matches the filtered orders count for `shipped`.\n- Report B uses the `canceled` status filter resulting in a value of 34.0, which matches the count for `canceled` found in the excluded statuses breakdown.\n\n## Most likely cause\n\n- The discrepancy between the reports is caused by the use of different status filters (`shipped` versus `canceled`) while querying the same date range and source table, as governed by investigation_rules.md::section_2.\n\n## Limitations\n\n- The `verify_discrepancy` tool check failed with an `unsupported_comparison` status, meaning that direct comparison tool execution was not supported for that specific parameter combination. However, the successful `check_status_filter` check provided sufficient evidence to explain the differing values without discarding the valid findings.",
+      "case": 9,
+      "name": "Loop: shipped vs canceled (outside supported comparisons)",
+      "run": 1,
+      "seconds": 7.0
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": null,
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The check_status_filter tool reproduced both reported values, showing 74 orders for shipped and 34 orders for canceled during the specified period, confirming that the discrepancy is due to differing status filters.",
+      "report": "## Checks performed\n\n- Executed `verify_discrepancy` with the parameters provided for the January 2018 date range and counting methods.\n- Executed `check_status_filter` for the date range `2018-01-01` to `2018-02-01` with the status set to `shipped`.\n\n## Evidence\n\n- The status filter check returned 7269 total orders, with 74 filtered orders matching the `shipped` status.\n- The check results also show 34 orders with a `canceled` status, 7069 with a `delivered` status, 48 with an `unavailable` status, 29 with a `processing` status, and 15 with an `invoiced` status during the same period.\n- The reported value of 74 for Report A corresponds to the `shipped` status count, and the reported value of 34 for Report B corresponds to the `canceled` status count.\n\n## Most likely cause\n\n- The discrepancy between the reports is due to differing status filters applied to the data (`investigation_rules.md::section_2`).\n\n## Limitations\n\n- The `verify_discrepancy` check returned an unsupported comparison status, noting that the combination is outside the supported comparison contract.",
+      "case": 9,
+      "name": "Loop: shipped vs canceled (outside supported comparisons)",
+      "run": 2,
+      "seconds": 5.8
+    },
+    {
+      "correct": false,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "sufficient",
+      "verified_cause": null,
+      "stop_reason": "sufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_status_filter"
+      ],
+      "report_source": "fallback",
+      "report_valid": false,
+      "wrong_claims": [
+        "delivered: 48 (expected 7069)",
+        "unavailable: 29 (expected 48)"
+      ],
+      "errors": [],
+      "reasoning": "The status filter check confirms both reported values from the same date range: 74 orders for shipped and 34 orders for canceled.",
+      "report": "## Checks performed\n- verify_discrepancy\n- check_status_filter\n\n## Evidence\n- verify_discrepancy: {\"status\": \"unsupported_comparison\", \"reason\": \"This combination is outside the supported comparison contract.\"}\n- check_status_filter: {\"all_orders\": 7269, \"filtered_orders\": 74, \"difference\": 7195, \"excluded_by_status\": {\"delivered\": 7069, \"unavailable\": 48, \"canceled\": 34, \"processing\": 29, \"invoiced\": 15}}\n\n## Most likely cause\n- The written explanation could not be verified against the computed evidence, so no cause is stated. The computed results are shown above.\n\n## Limitations\n- The model's report contained numbers, rule references, dates, or a cause that did not match the computed evidence, so it was rejected.",
+      "case": 9,
+      "name": "Loop: shipped vs canceled (outside supported comparisons)",
+      "run": 3,
+      "seconds": 8.2
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "insufficient",
+      "verified_cause": null,
+      "stop_reason": "insufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verify_discrepancy tool returned conflicting evidence because the computed results do not reproduce the supplied report counts.",
+      "report": "## Checks performed\n\n- Executed the `verify_discrepancy` tool to compare Report A (reported count: 7079.0, counting method: `COUNT(*)`, status: delivered, date range: 2018-01-01 to 2018-02-01) and Report B (reported count: 7069.0, counting method: `COUNT(DISTINCT order_id)`, status: delivered, date range: 2018-01-01 to 2018-02-01) using the `orders` source table under the same database state.\n\n## Evidence\n\n- The verification tool returned a status of `conflicting_evidence` because the computed results did not reproduce the supplied report counts.\n\n## Most likely cause\n\n- The evidence status is insufficient. No confirmed cause can be determined from the available investigation results.\n\n## Limitations\n\n- The investigation stopped because the evidence is insufficient.\n- The `verify_discrepancy` check failed as the computed results do not reproduce the supplied report counts.\n- Additional information or checks are needed to resolve the discrepancy since the tool results were conflicting.\n- This evaluation adheres to investigation_rules.md::section_5.",
+      "case": 10,
+      "name": "Loop: a count the data cannot reproduce",
+      "run": 1,
+      "seconds": 13.9
+    },
+    {
+      "correct": false,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "insufficient",
+      "verified_cause": null,
+      "stop_reason": "insufficient",
+      "attempts": 3,
+      "tools": [
+        "verify_discrepancy",
+        "check_duplicates",
+        "check_date_range",
+        "retrieve_rules"
+      ],
+      "report_source": "fallback",
+      "report_valid": false,
+      "wrong_claims": [
+        "cause: evidence is not sufficient, but the report states a cause"
+      ],
+      "errors": [],
+      "reasoning": "The verify_discrepancy tool returned conflicting evidence because the computed results do not reproduce the supplied report counts, leaving the cause unconfirmed.",
+      "report": "## Checks performed\n- verify_discrepancy\n- check_duplicates\n- check_date_range\n- retrieve_rules\n\n## Evidence\n- verify_discrepancy: {\"status\": \"conflicting_evidence\", \"reason\": \"Computed results do not reproduce the supplied report counts.\"}\n- check_duplicates: {\"total_rows\": 99441, \"unique_orders\": 99441, \"extra_duplicate_rows\": 0}\n- check_date_range: {\"report_a_period\": {\"start\": \"2018-01-01\", \"end_exclusive\": \"2018-02-01\"}, \"report_b_period\": {\"start\": \"2018-01-01\", \"end_exclusive\": \"2018-02-01\"}, \"status\": \"delivered\", \"report_a_count\": 7069, \"report_b_count\": 7069, \"difference\": 0}\n- retrieve_rules: [\"kpi_definition.md::section_1\", \"investigation_rules.md::section_5\", \"investigation_rules.md::section_2\", \"investigation_rules.md::section_4\"]\n\n## Most likely cause\n- The written explanation could not be verified against the computed evidence, so no cause is stated. The computed results are shown above.\n\n## Limitations\n- The model's report contained numbers, rule references, dates, or a cause that did not match the computed evidence, so it was rejected.",
+      "case": 10,
+      "name": "Loop: a count the data cannot reproduce",
+      "run": 2,
+      "seconds": 13.1
+    },
+    {
+      "correct": true,
+      "evidence_status_correct": true,
+      "finished": true,
+      "evidence_status": "insufficient",
+      "verified_cause": null,
+      "stop_reason": "insufficient",
+      "attempts": 1,
+      "tools": [
+        "verify_discrepancy",
+        "check_duplicates"
+      ],
+      "report_source": "model",
+      "report_valid": true,
+      "wrong_claims": [],
+      "errors": [],
+      "reasoning": "The verify_discrepancy tool returned conflicting evidence because the computed results do not reproduce the supplied report counts, leaving the cause unconfirmed.",
+      "report": "## Checks performed\n\n- Verified the discrepancy between Report A and Report B using `verify_discrepancy` for the source table `orders`, date range `2018-01-01` to `2018-02-01`, and status `delivered`, comparing `COUNT(*)` (Report A value: 7079.0) against `COUNT(DISTINCT order_id)` (Report B value: 7069.0).\n- Checked for duplicate orders in the `orders` table using `check_duplicates`.\n\n## Evidence\n\n- The `check_duplicates` tool returned a total of 99441 rows, 99441 unique orders, 0 extra duplicate rows, and no repeated order IDs in the `orders` table.\n- The `verify_discrepancy` tool returned a status of `conflicting_evidence` because the computed results do not reproduce the supplied report counts.\n- Report A uses a counting method of `COUNT(*)` with a reported value of 7079.0.\n- Report B uses a counting method of `COUNT(DISTINCT order_id)` with a reported value of 7069.0.\n- Both reports cover the same date range (`2018-01-01` to `2018-02-01`) and the same status filter (`delivered`) on the `orders` source table.\n\n## Most likely cause\n\n- The evidence is insufficient to determine the most likely cause, as supported by investigation_rules.md::section_5.\n\n## Limitations\n\n- The `verify_discrepancy` tool failed to reproduce the supplied report counts, resulting in conflicting evidence.\n- The investigation stopped because the evidence is insufficient. Additional information or a reconciliation of the base report counts is needed to fully resolve the discrepancy.",
+      "case": 10,
+      "name": "Loop: a count the data cannot reproduce",
+      "run": 3,
+      "seconds": 6.3
+    }
+  ]
+}

@@ -88,7 +88,41 @@ TOOLS_COMBINED_PARTS = [
     {"tool": "check_date_range", "args": {},
      "result": {"report_a_count": 7069, "report_b_count": 6818, "difference": 251}},
 ]
+INTENT_TWO_STATUSES = {
+    "report_a": {"value": 74, "status": "shipped", "start_date": "2018-01-01", "end_date_exclusive": "2018-02-01"},
+    "report_b": {"value": 34, "status": "canceled", "start_date": "2018-01-01", "end_date_exclusive": "2018-02-01"},
+}
+TOOLS_TWO_STATUSES = [{"tool": "check_status_filter", "args": {"status": "canceled"},
+                       "result": {"all_orders": 7269, "filtered_orders": 34, "difference": 7235,
+                                  "excluded_by_status": {"delivered": 7069, "shipped": 74, "unavailable": 48,
+                                                         "processing": 29, "invoiced": 15}}}]
 MODEL_SAYS_STATUS = {"evidence_status": "sufficient", "most_likely_cause": "status_filter"}
+TOOLS_DATE_ONLY_IN = [{"tool": "verify_discrepancy", "args": {}, "result": {
+    "status": "verified", "finding_code": "date_range",
+    "facts": {"difference": 251, "only_in_a": 251, "only_in_b": 0,
+              "report_a_count": 7069, "report_b_count": 6818}}}] + TOOLS_DATE_BASIC
+
+# Real tool results from the full evaluation run (cases 5 and 8).
+VERIFY_COMBINED = {"tool": "verify_discrepancy", "args": {}, "result": {
+    "status": "verified", "finding_code": "status_then_date",
+    "facts": {"report_a_count": 7269, "report_b_count": 6818, "difference": 451,
+              "status_contribution": 200, "date_contribution": 251}}}
+TOOLS_DATE_FIRST = [VERIFY_COMBINED,  # status checked on Report B's period, dates with all statuses
+    {"tool": "check_status_filter", "args": {"start_date": "2018-01-01", "end_date": "2018-01-31", "status": "delivered"},
+     "result": {"all_orders": 7013, "filtered_orders": 6818, "difference": 195}},
+    {"tool": "check_date_range", "args": {"status": "all"},
+     "result": {"status": None, "report_a_count": 7269, "report_b_count": 7013, "difference": 256}}]
+INTENT_DUP = {
+    "report_a": {"value": 7094, "status": "delivered", "start_date": "2018-01-01", "end_date_exclusive": "2018-02-01"},
+    "report_b": {"value": 7069, "status": "delivered", "start_date": "2018-01-01", "end_date_exclusive": "2018-02-01"},
+}
+TOOLS_DUP = [
+    {"tool": "verify_discrepancy", "args": {}, "result": {"status": "verified", "finding_code": "duplicate_rows",
+     "facts": {"report_a_count": 7094, "report_b_count": 7069, "difference": 25, "extra_duplicate_rows": 25}}},
+    {"tool": "check_duplicates", "args": {"table_name": "orders_duplicate_test"},
+     "result": {"total_rows": 7094, "unique_orders": 7069, "extra_duplicate_rows": 25}}]
+CAUSE_BOTH = "\n## Most likely cause\n- Caused by the status filter and the date range."
+CAUSE_DUP = "\n## Most likely cause\n- Caused by duplicate rows."
 OTHER = {  # name: (report, intent, tools, evaluation, expected valid)
     "12. Duplicate-row count used as the difference": (
         "## Evidence\n- The difference is 25.\n## Most likely cause\n- Caused by the status filter and the date range.",
@@ -139,6 +173,67 @@ OTHER = {  # name: (report, intent, tools, evaluation, expected valid)
         "## Most likely cause\n- The difference is caused by the status filter.",
         INTENT, [{"tool": "check_status_filter", "args": {}, "result": {"status": "invalid_input"}}],
         {"evidence_status": "sufficient"}, False),
+    "24. Shipped vs canceled, counts reproduced by the status check": (
+        "## Evidence\n- Report A: 74; Report B: 34.\n## Most likely cause\n- The discrepancy is caused by the different status filters.",
+        INTENT_TWO_STATUSES, TOOLS_TWO_STATUSES, {"evidence_status": "sufficient"}, True),
+    "25. Shipped vs canceled, report counts not reproduced": (
+        "## Evidence\n- Report A: 80; Report B: 34.\n## Most likely cause\n- The discrepancy is caused by the different status filters.",
+        {**INTENT_TWO_STATUSES, "report_a": {**INTENT_TWO_STATUSES["report_a"], "value": 80}},
+        TOOLS_TWO_STATUSES, {"evidence_status": "sufficient"}, False),
+    "26. Gap between the two reported values is accepted": (
+        "## Evidence\n- Report A: 74; Report B: 34. The difference between the two reports is 40.\n"
+        "## Most likely cause\n- The discrepancy is caused by the different status filters.",
+        INTENT_TWO_STATUSES, TOOLS_TWO_STATUSES, {"evidence_status": "sufficient"}, True),
+    # Evaluation run: "Report B excludes 251" states the change, not Report B's value.
+    "27. Report B excludes the difference": (
+        "## Evidence\n- Report B excludes 251 orders.\n## Most likely cause\n- Caused by the date range.",
+        INTENT_DATE, TOOLS_DATE_BASIC, {"evidence_status": "sufficient"}, True),
+    "28. Report B excludes a wrong number": (
+        "## Evidence\n- Report B excludes 7,069 orders.\n## Most likely cause\n- Caused by the date range.",
+        INTENT_DATE, TOOLS_DATE_BASIC, {"evidence_status": "sufficient"}, False),
+    "29. Report B value is still checked": (
+        "## Evidence\n- Report B: 251 orders.\n## Most likely cause\n- Caused by the date range.",
+        INTENT_DATE, TOOLS_DATE_BASIC, {"evidence_status": "sufficient"}, False),
+    # Evaluation run: "only in Report A, and 0 only in Report B" uses only_in_a / only_in_b.
+    "30. Orders only in each report": (
+        "## Evidence\n- 251 orders appear only in Report A, and 0 orders appear only in Report B.\n"
+        "## Most likely cause\n- Caused by the date range.",
+        INTENT_DATE, TOOLS_DATE_ONLY_IN, {"evidence_status": "sufficient"}, True),
+    "31. Orders only in each report, swapped": (
+        "## Evidence\n- Only in Report A: 0 orders. Only in Report B: 251 orders.\n"
+        "## Most likely cause\n- Caused by the date range.",
+        INTENT_DATE, TOOLS_DATE_ONLY_IN, {"evidence_status": "sufficient"}, False),
+    "32. Report A value 0 is still caught": (
+        "## Evidence\n- Report A: 0 orders.\n## Most likely cause\n- Caused by the date range.",
+        INTENT_DATE, TOOLS_DATE_ONLY_IN, {"evidence_status": "sufficient"}, False),
+    # Full evaluation run: phrasings Gemini used that were wrongly rejected, and the holes found.
+    "33. Each part named in its own half of the sentence": (
+        "## Evidence\n- There is a difference of 200 orders from the status filter and a difference of 251 orders from the date range."
+        + CAUSE_BOTH, INTENT_COMBINED, TOOLS_COMBINED_PARTS, {"evidence_status": "sufficient"}, True),
+    "34. Report B differs by the total": (
+        "## Evidence\n- Report B differs from Report A by 451 orders." + CAUSE_BOTH,
+        INTENT_COMBINED, TOOLS_COMBINED_PARTS, {"evidence_status": "sufficient"}, True),
+    "35. Report B differs by one part only": (
+        "## Evidence\n- Report B differs by 200 orders." + CAUSE_BOTH,
+        INTENT_COMBINED, TOOLS_COMBINED_PARTS, {"evidence_status": "sufficient"}, False),
+    "36. Parts from the other order of checks (date first)": (
+        "## Evidence\n- A difference of 195 orders comes from the status filter, and a difference of 256 orders from the date range."
+        + CAUSE_BOTH, INTENT_COMBINED, TOOLS_DATE_FIRST, {"evidence_status": "sufficient"}, True),
+    "37. A count from another period is not Report B's value": (
+        "## Evidence\n- Report B: 7,013." + CAUSE_BOTH,
+        INTENT_COMBINED, TOOLS_DATE_FIRST, {"evidence_status": "sufficient"}, False),
+    "38. A count from another period is not Report A's value": (
+        "## Evidence\n- Report A: 7,013." + CAUSE_BOTH,
+        INTENT_COMBINED, TOOLS_DATE_FIRST, {"evidence_status": "sufficient"}, False),
+    "39. Report A is higher than Report B by the duplicate rows": (
+        "## Evidence\n- Report A is higher than Report B by 25 orders." + CAUSE_DUP,
+        INTENT_DUP, TOOLS_DUP, {"evidence_status": "sufficient"}, True),
+    "40. Report A contains the extra duplicate rows": (
+        "## Evidence\n- Report A contains 25 extra duplicate rows." + CAUSE_DUP,
+        INTENT_DUP, TOOLS_DUP, {"evidence_status": "sufficient"}, True),
+    "41. Report B value 25 is still caught": (
+        "## Evidence\n- Report B: 25 orders." + CAUSE_DUP,
+        INTENT_DUP, TOOLS_DUP, {"evidence_status": "sufficient"}, False),
 }
 
 passed = 0
