@@ -1,0 +1,93 @@
+{
+  "summary": {
+    "rules_only_correct": "9/10",
+    "rules_only_model_calls": 0,
+    "rules_only_average_ms": 136.5,
+    "rules_only_input": "structured report settings only",
+    "agent_correct_runs": 86.7,
+    "agent_average_seconds": 7.4,
+    "agent_input": "plain-language request"
+  },
+  "cases": [
+    {
+      "case": 1,
+      "status": "answered",
+      "cause": "status_filter",
+      "correct": true,
+      "ms": 288.5,
+      "answer": "1. Finding\nGiven the supplied report settings, applying the delivered-status filter excludes 200 orders from the same purchase period.\n\n2. Computed evidence\nReport A: 7,269; Report B: 7,069; A minus B: 200. Excluded statuses: canceled (34), invoiced (15), processing (29), shipped (74), unavailable (48). [computed_evidence]\nA purchase dates: 2018-01-01 to 2018-02-01; B: 2018-01-01 to 2018-02-01. Both ends are excluded.\n\n3. Relevant rules\nThe delivered-order KPI counts distinct IDs with recorded status delivered using purchase timestamps; include the start and exclude the end. [kpi_definition.md::section_1] Compare included statuses and count excluded orders. [investigation_rules.md::section_2]\n\n4. Limitations\nApplies only to the supplied settings and this database state. Recorded delivered status does not establish delivery by period end."
+    },
+    {
+      "case": 2,
+      "status": "answered",
+      "cause": "date_range",
+      "correct": true,
+      "ms": 174.4,
+      "answer": "1. Finding\nGiven the supplied report settings, the explicit purchase-date windows account for the count difference under the same status filter and distinct counting method.\n\n2. Computed evidence\nReport A: 7,069; Report B: 6,818; A minus B: 251. Orders only in A: 251; only in B: 0. [computed_evidence]\nA purchase dates: 2018-01-01 to 2018-02-01; B: 2018-01-01 to 2018-01-31. Both ends are excluded.\n\n3. Relevant rules\nThe delivered-order KPI counts distinct IDs with recorded status delivered using purchase timestamps; include the start and exclude the end. [kpi_definition.md::section_1] Compare date ranges using the same status and counting method. [investigation_rules.md::section_3]\n\n4. Limitations\nApplies only to the supplied settings and this database state. Recorded delivered status does not establish delivery by period end."
+    },
+    {
+      "case": 3,
+      "status": "answered",
+      "cause": "duplicate_rows",
+      "correct": true,
+      "ms": 16.2,
+      "answer": "1. Finding\nGiven the supplied report settings, counting rows instead of distinct order IDs adds 10 extra rows to Report A's count.\n\n2. Computed evidence\nReport A: 7,079; Report B: 7,069; A minus B: 10. Repeated IDs: 10. Delivered-order KPI: 7,069; repeated IDs do not increase it. [computed_evidence]\nA purchase dates: 2018-01-01 to 2018-02-01; B: 2018-01-01 to 2018-02-01. Both ends are excluded.\n\n3. Relevant rules\nThe delivered-order KPI counts distinct IDs with recorded status delivered using purchase timestamps; include the start and exclude the end. [kpi_definition.md::section_1] Repeated IDs can inflate rows; they must not inflate the distinct-order KPI. [investigation_rules.md::section_4]\n\n4. Limitations\nApplies only to the supplied settings and this database state. Recorded delivered status does not establish delivery by period end. This is a synthetic test table, not evidence of duplicates in the original orders table."
+    },
+    {
+      "case": 4,
+      "status": "answered",
+      "cause": "status_filter",
+      "correct": true,
+      "ms": 180.6,
+      "answer": "1. Finding\nGiven the supplied report settings, applying the delivered-status filter excludes 173 orders from the same purchase period.\n\n2. Computed evidence\nReport A: 6,728; Report B: 6,555; A minus B: 173. Excluded statuses: canceled (73), created (1), invoiced (6), processing (6), shipped (57), unavailable (30). [computed_evidence]\nA purchase dates: 2018-02-01 to 2018-03-01; B: 2018-02-01 to 2018-03-01. Both ends are excluded.\n\n3. Relevant rules\nThe delivered-order KPI counts distinct IDs with recorded status delivered using purchase timestamps; include the start and exclude the end. [kpi_definition.md::section_1] Compare included statuses and count excluded orders. [investigation_rules.md::section_2]\n\n4. Limitations\nApplies only to the supplied settings and this database state. Recorded delivered status does not establish delivery by period end."
+    },
+    {
+      "case": 5,
+      "status": "answered",
+      "cause": "status_then_date",
+      "correct": true,
+      "ms": 174.8,
+      "answer": "1. Finding\nGiven the supplied report settings, applying the delivered filter first excludes 200 orders. Narrowing the date window next excludes 251 delivered orders. These contributions do not overlap under this order.\n\n2. Computed evidence\nReport A: 7,269; Report B: 6,818; A minus B: 451. Intermediate delivered count: 7,069. 200 + 251 = 451. Order-ID set checks verify overlap 0 and complete coverage of excluded orders. [computed_evidence]\nA purchase dates: 2018-01-01 to 2018-02-01; B: 2018-01-01 to 2018-01-31. Both ends are excluded.\n\n3. Relevant rules\nThe delivered-order KPI counts distinct IDs with recorded status delivered using purchase timestamps; include the start and exclude the end. [kpi_definition.md::section_1] Compare included statuses and count excluded orders. [investigation_rules.md::section_2] Compare date ranges using the same status and counting method. [investigation_rules.md::section_3]\n\n4. Limitations\nApplies only to the supplied settings and this database state. Recorded delivered status does not establish delivery by period end. Contributions depend on the stated status-first order."
+    },
+    {
+      "case": 6,
+      "status": "answered",
+      "cause": "matching_settings",
+      "correct": true,
+      "ms": 171.5,
+      "answer": "1. Finding\nGiven the supplied report settings, the reports have identical supplied settings, counts, and selected order IDs. No discrepancy exists in this comparison.\n\n2. Computed evidence\nReport A: 7,069; Report B: 7,069; A minus B: 0. Identical selected order-ID sets were checked directly. [computed_evidence]\nA purchase dates: 2018-01-01 to 2018-02-01; B: 2018-01-01 to 2018-02-01. Both ends are excluded.\n\n3. Relevant rules\nThe delivered-order KPI counts distinct IDs with recorded status delivered using purchase timestamps; include the start and exclude the end. [kpi_definition.md::section_1] Compare included statuses and count excluded orders. [investigation_rules.md::section_2] Compare date ranges using the same status and counting method. [investigation_rules.md::section_3]\n\n4. Limitations\nApplies only to the supplied settings and this database state. Recorded delivered status does not establish delivery by period end. Matching counts do not establish overall data quality."
+    },
+    {
+      "case": 7,
+      "status": "needs_context",
+      "cause": null,
+      "correct": true,
+      "ms": 0.1,
+      "answer": "The cause cannot be determined from the supplied information. Provide Report B status. Use all explicitly for no status filter."
+    },
+    {
+      "case": 8,
+      "status": "answered",
+      "cause": "duplicate_rows",
+      "correct": true,
+      "ms": 15.9,
+      "answer": "1. Finding\nGiven the supplied report settings, counting rows instead of distinct order IDs adds 25 extra rows to Report A's count.\n\n2. Computed evidence\nReport A: 7,094; Report B: 7,069; A minus B: 25. Repeated IDs: 25. Delivered-order KPI: 7,069; repeated IDs do not increase it. [computed_evidence]\nA purchase dates: 2018-01-01 to 2018-02-01; B: 2018-01-01 to 2018-02-01. Both ends are excluded.\n\n3. Relevant rules\nThe delivered-order KPI counts distinct IDs with recorded status delivered using purchase timestamps; include the start and exclude the end. [kpi_definition.md::section_1] Repeated IDs can inflate rows; they must not inflate the distinct-order KPI. [investigation_rules.md::section_4]\n\n4. Limitations\nApplies only to the supplied settings and this database state. Recorded delivered status does not establish delivery by period end. This is a synthetic test table, not evidence of duplicates in the original orders table."
+    },
+    {
+      "case": 9,
+      "status": "unsupported_comparison",
+      "cause": null,
+      "correct": false,
+      "ms": 173.0,
+      "answer": "This combination is outside the supported comparison contract."
+    },
+    {
+      "case": 10,
+      "status": "conflicting_evidence",
+      "cause": null,
+      "correct": true,
+      "ms": 170.3,
+      "answer": "Computed results do not reproduce the supplied report counts."
+    }
+  ]
+}
