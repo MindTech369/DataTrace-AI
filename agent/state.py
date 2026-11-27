@@ -34,8 +34,12 @@ class AgentState(TypedDict, total=False):
     most_likely_cause: Optional[str]
     rules_used: list[str]
 
+
     # Final Response
     final_response: str
+    evidence_evaluation: dict
+    report_validation: dict
+    report_source: str
     
     # Message sent to the user when required input is missing
     clarification_message: str

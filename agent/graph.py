@@ -1,3 +1,4 @@
+import traceback
 from langgraph.graph import StateGraph, START, END
 
 from agent.state import AgentState
@@ -18,6 +19,7 @@ from agent.nodes import (
 from agent.routing import (
     validation_router,
     evidence_router,
+    missing_info_router,
 )
 
 builder = StateGraph(AgentState)
@@ -42,10 +44,7 @@ builder.add_conditional_edges(
     },
 )
 builder.add_edge("request_clarification", "workflow_completion")
-
-builder.add_edge("problem_analysis", "rag_retrieval")
 builder.add_edge("rag_retrieval", "investigation_planning")
-
 builder.add_edge("investigation_planning", "tool_execution")
 builder.add_edge("tool_execution", "evidence_verification")
 
@@ -54,14 +53,24 @@ builder.add_conditional_edges(
     evidence_router,
     {
         "more_checks_needed": "investigation_planning",
+        "no_more_checks": "final_response",
         "sufficient": "final_response",
         "insufficient": "final_response",
         "max_attempts_reached": "final_response",
     },
 )
+builder.add_conditional_edges(
+    "problem_analysis",
+    missing_info_router,
+    {
+        "needs_clarification": "request_clarification",
+        "ready": "rag_retrieval",
+    },
+)
 builder.add_edge("final_response", "workflow_completion")
 builder.add_edge("workflow_completion", END)
 graph = builder.compile()
+
 
 
 def run_agent(initial_state: AgentState) -> dict:
@@ -71,6 +80,8 @@ def run_agent(initial_state: AgentState) -> dict:
         return graph.invoke(initial_state)
 
     except Exception as error:
+        traceback.print_exc()
+
         return {
             **initial_state,
             "execution_status": "failed",

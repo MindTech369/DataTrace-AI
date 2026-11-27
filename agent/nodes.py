@@ -1,10 +1,10 @@
 
 from agent.state import AgentState
 from pathlib import Path
-from rag.retrieval import KnowledgeRetriever
+from rag.rag_answer import load_retriever
 from agent.intent import understand_request
 from agent.planning import plan_investigation, run_checks
-from agent.response import write_response
+from agent.response import evaluate_evidence, write_checked_response
 
 def input_validation_node(state: AgentState) -> dict:
 
@@ -37,12 +37,12 @@ def input_validation_node(state: AgentState) -> dict:
 
 def rag_retrieval_node(state: AgentState) -> dict:
     """
-    Retrieve relevant business knowledge using the RAG system.
+    Retrieve relevant business knowledge using the updated RAG system.
     """
 
-    retriever = KnowledgeRetriever(
-        Path(__file__).resolve().parent.parent / "rag" / "knowledge_base"
-    )
+    knowledge_dir = Path(__file__).resolve().parent.parent / "rag" / "knowledge_base"
+
+    retriever = load_retriever(knowledge_dir)
 
     question = state.get("user_problem", "")
     kpi = state.get("identified_kpi", "")
@@ -51,7 +51,8 @@ def rag_retrieval_node(state: AgentState) -> dict:
 
     references = retriever.retrieve(
         search_query,
-        top_k=2
+        top_k=3,
+        include_test_data=False
     )
 
     rag_context = "\n\n".join(
@@ -100,21 +101,22 @@ def investigation_planning_node(state: AgentState) -> dict:
     intent = {
         **intent,
         "kpi": (
-    state.get("identified_kpi")
-    if state.get("identified_kpi") != "Unknown"
-    else None
-),
-        "previous_tool_results": state.get("tool_results", [])
+            state.get("identified_kpi")
+            if state.get("identified_kpi") != "Unknown"
+            else None
+        ),
     }
 
-    tool_calls = plan_investigation(intent)
+    tool_calls = plan_investigation(
+        intent,
+        previous_tool_results=state.get("tool_results", [])
+    )
 
     return {
         "investigation_plan": tool_calls,
         "selected_tools": [
             call["name"] for call in tool_calls
-        ],
-        "investigation_attempts": state.get("investigation_attempts", 0) + 1
+        ]
     }
 
 
@@ -123,15 +125,13 @@ def investigation_planning_node(state: AgentState) -> dict:
 
 def tool_execution_node(state: AgentState) -> dict:
     """
-    Execute selected tools and preserve previous investigation results.
+    Execute selected tools and preserve previous results and errors.
     """
 
     tool_calls = state.get("investigation_plan", [])
-
     new_results = run_checks(tool_calls)
 
     previous_results = state.get("tool_results", [])
-
     all_results = previous_results + new_results
 
     new_errors = [
@@ -144,92 +144,184 @@ def tool_execution_node(state: AgentState) -> dict:
 
     return {
         "tool_results": all_results,
-        "execution_errors": previous_errors + new_errors
+        "execution_errors": previous_errors + new_errors,
+        "investigation_attempts": (
+            state.get("investigation_attempts", 0) + 1
+            if tool_calls
+            else state.get("investigation_attempts", 0)
+        ),
     }
+
 
 
 
 
 def evidence_verification_node(state: AgentState) -> dict:
     """
-    Verify evidence and generate the investigation report.
+    Evaluate whether the collected evidence is sufficient
+    to explain the KPI discrepancy.
     """
 
-    result = write_response(
+    evaluation = evaluate_evidence(
         intent=state.get("report_settings", {}),
         rag_context=state.get("rag_context", ""),
         tool_results=state.get("tool_results", []),
     )
 
     return {
-        "evidence_status": result.evidence_status,
-        "most_likely_cause": result.most_likely_cause,
-        "rules_used": result.rules_used,
-        "final_response": result.final_response,
+        "evidence_status": evaluation.evidence_status,
+        "most_likely_cause": evaluation.most_likely_cause,
+        "rules_used": evaluation.rules_used,
+        "evidence_evaluation": evaluation.model_dump(),
     }
+
+
 
 
 
 
 
 def final_response_node(state: AgentState) -> dict:
-    stop_reason = None
+    """
+    Generate the final report and validate it against computed evidence.
+    """
 
-    if (
-        state.get("evidence_status") == "more_checks_needed"
-        and state.get("investigation_attempts", 0) >= 3
-    ):
-        stop_reason = "max_attempts_reached"
+    status = state.get("evidence_status")
+    attempts = state.get("investigation_attempts", 0)
+
+    if status == "more_checks_needed":
+        if not state.get("investigation_plan"):
+            stop_reason = "no_more_checks"
+        elif attempts >= 3:
+            stop_reason = "max_attempts_reached"
+        else:
+            stop_reason = "completed"
+
+    elif status == "sufficient":
+        stop_reason = "sufficient"
+
+    else:
+        stop_reason = "insufficient"
+
+    result = write_checked_response(
+        intent=state.get("report_settings", {}),
+        rag_context=state.get("rag_context", ""),
+        tool_results=state.get("tool_results", []),
+        evaluation=state.get("evidence_evaluation", {}),
+        stop_reason=stop_reason,
+    )
 
     return {
+        "final_response": result["report"],
+        "report_validation": result["validation"],
+        "report_source": result["source"],
         "investigation_stop_reason": stop_reason,
-        "final_response": state.get("final_response", "")
     }
+
 
 
 
 
 
 def request_clarification_node(state: AgentState) -> dict:
-    """Generate a clear message asking the user for missing information."""
+    missing_info = state.get("missing_info", [])
+    validation_errors = state.get("validation_errors", [])
 
-    missing_fields = state.get("validation_errors", [])
+    clarification_labels = {
+        "user_problem": "Problem description",
+        "report_a": "Report A details",
+        "report_b": "Report B details",
+        "data_source": "Data source",
+        "same_database_state": "Whether both reports use the same database snapshot",
+        "source_table": "Source table",
 
-    field_names = {
-        "user_problem": "Description of the problem",
-        "report_a": "Report A",
-        "report_b": "Report B",
-        "data_source": "Data source"
+        "start_date": "Start date",
+        "end_date_exclusive": "Exclusive end date",
+        "status": "Order status",
+        "counting_method": "Counting method",
+
+        "report_a.status": "Report A status filter",
+        "report_b.status": "Report B status filter",
+
+        "report_a.start_date": "Report A start date",
+        "report_b.start_date": "Report B start date",
+
+        "report_a.end_date_exclusive": "Report A end date (exclusive)",
+        "report_b.end_date_exclusive": "Report B end date (exclusive)",
     }
 
-    missing_details = [
-        f"- {field_names.get(field, field)}"
-        for field in missing_fields
-    ]
+    questions = []
 
-    message = (
-        "Your request is missing some required information.\n\n"
-        "Please provide the following details:\n"
-        + "\n".join(missing_details)
-        + "\n\nOnce you provide the missing information, "
-        "you can submit your request again."
-    )
+    for item in missing_info:
+        key = item.split(" (", 1)[0]
+        label = clarification_labels.get(
+            key,
+            key.replace("_", " ").replace(".", " ")
+        )
+        questions.append(label)
+
+    messages = []
+
+    if questions:
+        messages.append(
+            "Please provide the following missing information:\n"
+            + "\n".join(f"- {question}" for question in questions)
+        )
+
+    if validation_errors:
+        messages.append(
+            "Validation issues:\n"
+            + "\n".join(f"- {error}" for error in validation_errors)
+        )
 
     return {
-        "clarification_message": message
+        "clarification_message": "\n\n".join(messages)
     }
+
 
     
     
     
     
+
 def start_execution_node(state: AgentState) -> dict:
-    """Mark the agent workflow as running."""
+    """Initialize a clean agent workflow execution."""
+
     return {
+        # Execution status
         "execution_status": "running",
         "execution_errors": [],
-        "investigation_attempts": 0
+
+        # Input validation
+        "validation_status": None,
+        "validation_errors": [],
+
+        # RAG and analysis
+        "rag_context": "",
+        "identified_kpi": None,
+        "report_settings": {},
+        "missing_info": [],
+
+        # Investigation
+        "investigation_attempts": 0,
+        "investigation_plan": [],
+        "selected_tools": [],
+        "tool_results": [],
+        "investigation_stop_reason": None,
+
+        # Evidence evaluation
+        "evidence_status": None,
+        "most_likely_cause": None,
+        "rules_used": [],
+        "evidence_evaluation": None,
+
+        # Final response
+        "final_response": None,
+        "report_validation": None,
+        "report_source": None,
+        "clarification_message": None,
     }
+
     
     
     
