@@ -79,15 +79,18 @@ def verify_discrepancy(
     and returns computed facts and the required rule references.
     status values: verified, needs_context, conflicting_evidence,
     unsupported_comparison, missing_or_changed_reference, invalid_input."""
+    # TF-IDF retrieval matches words, so code adds the words of the rule each difference needs.
     differences = []
     if a_status != b_status:
-        differences.append("status filter")
+        differences.append("status filter, excluded order statuses")
     if (a_start_date, a_end_date_exclusive) != (b_start_date, b_end_date_exclusive):
-        differences.append("date range")
+        differences.append("date range, period")
     if a_counting_method != b_counting_method:
-        differences.append("counting method, duplicate rows")
+        differences.append("duplicate orders, repeated order IDs inflate row counts")
     if differences:
         question = f"{question} The reports differ in: {', '.join(differences)}."
+    else:
+        question = f"{question} The reports use the same settings: same status filter, same date range."
     request = {
         "question": question,
         "source_table": source_table,
