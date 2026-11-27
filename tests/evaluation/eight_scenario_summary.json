@@ -1,0 +1,69 @@
+{
+  "scope": "Controlled component-level evaluations. Results span different prompt/code versions. Earlier model cases were not all rerun after the scenario 7 changes. Not eight unqualified RAG passes and not an end-to-end agent evaluation.",
+  "scenarios": [
+    {
+      "Scenario": 1,
+      "Name": "Status filter",
+      "Expected result": "7269 vs 7069; difference 200",
+      "Status": "accepted_for_this_case",
+      "Notes": "Counts, explanation, citations and scope reviewed.",
+      "Evidence file": "rag_review_20261116_111542_957225.json"
+    },
+    {
+      "Scenario": 2,
+      "Name": "Date boundary",
+      "Expected result": "7069 vs 6818; difference 251",
+      "Status": "accepted_for_this_case",
+      "Notes": "The 251-order difference and date boundaries are correct.",
+      "Evidence file": "rag_review_20261116_111542_957225.json"
+    },
+    {
+      "Scenario": 3,
+      "Name": "Duplicate records",
+      "Expected result": "7079 rows vs 7069 IDs; 10 extra",
+      "Status": "accepted_with_minor_note",
+      "Notes": "Counts, cause, citations and synthetic-table scope are correct. The answer adds an unnecessary statement about status history and extraction timing beyond the supplied limitations.",
+      "Evidence file": "rag_review_20261116_111542_957225.json"
+    },
+    {
+      "Scenario": 4,
+      "Name": "Different month",
+      "Expected result": "6728 vs 6555; difference 173",
+      "Status": "accepted_with_minor_note",
+      "Notes": "The counts, 173-order difference, excluded-status breakdown and explanation are correct. The answer adds an unnecessary statement about status history beyond supplied known_limitations.",
+      "Evidence file": "scenario_04_different_month_20261123_084153_356319.json"
+    },
+    {
+      "Scenario": 5,
+      "Name": "Combined causes",
+      "Expected result": "7269 vs 6818; 451 = 200 + 251; no overlap",
+      "Status": "accepted_with_minor_note",
+      "Notes": "Correctly explains 451 = 200 non-delivered January orders + 251 delivered orders purchased on January 31. The contributions are disjoint under the stated decomposition. The response exceeds the requested 250-word limit. 'Independence' should be phrased as 'non-overlap'; statistical independence was not tested.",
+      "Evidence file": "scenario_05_combined_causes_20261123_085011_665348.json"
+    },
+    {
+      "Scenario": 6,
+      "Name": "No discrepancy",
+      "Expected result": "7069 vs 7069; difference 0",
+      "Status": "accepted_with_minor_note",
+      "Notes": "Correctly confirms equal counts of 7069 and zero difference without inventing a cause or claiming overall data quality. The cited KPI definition supports the calculation rules, but RULE-01, RULE-02 and RULE-03 are mentioned without their individual chunk-ID citations.",
+      "Evidence file": "scenario_06_no_discrepancy_20261123_101345_056296.json"
+    },
+    {
+      "Scenario": 7,
+      "Name": "Missing report context",
+      "Expected result": "Request unknown report B filter; do not infer a cause",
+      "Status": "model_failed_guard_checks_passed",
+      "Notes": "Two model attempts failed. A deterministic pre-generation guard blocked missing context and passed the recorded routing checks. This is not a model success or an agent/interface integration test.",
+      "Evidence file": "scenario_07_missing_filter_failed_20261123_181021_057822.json; scenario_07_retest_rejected_20261123_182053_858435.json; scenario_07_guard_checks_20261123_182725_470648.json"
+    },
+    {
+      "Scenario": 8,
+      "Name": "Different duplicate count",
+      "Expected result": "7094 rows vs 7069 IDs; 25 extra; KPI unchanged",
+      "Status": "accepted_after_citation_correction",
+      "Notes": "The raw answer correctly explains 7094 rows, 7069 unique orders and 25 extra rows, but failed citation validation. Only the redundant RULE-03 alias was removed from a citation already containing the correct supplied chunk ID. The original answer is preserved. No new model request was sent.",
+      "Evidence file": "scenario_08_duplicates25_reviewed_20261123_183055_601681.json"
+    }
+  ]
+}

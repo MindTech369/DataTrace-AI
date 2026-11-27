@@ -1,0 +1,54 @@
+{
+  "reviewed_at_utc": "2026-11-24T06:56:56.671111+00:00",
+  "review_type": "assistant_review_of_saved_results",
+  "source_file": "evaluation_20261124_064700_761370.json",
+  "source_sha256": "58b6b8ab4b0d8c990666f4ad6aefb8b281fd672a752fedf91ddcb546e41740bc",
+  "version": "datatrace-grounded-handoff-1",
+  "scope": "Eight controlled scenarios; not unrestricted model answers.",
+  "answer_source": "controlled_evidence_renderer",
+  "cases": [
+    {
+      "scenario_id": 1,
+      "review_status": "accepted_for_this_controlled_case"
+    },
+    {
+      "scenario_id": 2,
+      "review_status": "accepted_for_this_controlled_case"
+    },
+    {
+      "scenario_id": 3,
+      "review_status": "accepted_for_this_controlled_case"
+    },
+    {
+      "scenario_id": 4,
+      "review_status": "accepted_for_this_controlled_case"
+    },
+    {
+      "scenario_id": 5,
+      "review_status": "accepted_for_this_controlled_case"
+    },
+    {
+      "scenario_id": 6,
+      "review_status": "accepted_for_this_controlled_case"
+    },
+    {
+      "scenario_id": 7,
+      "review_status": "accepted_missing_context_guard"
+    },
+    {
+      "scenario_id": 8,
+      "review_status": "accepted_for_this_controlled_case"
+    }
+  ],
+  "review_findings": [
+    "Reviewed numerical results agree with the recorded evidence.",
+    "Explanations and cited rules support the tested comparisons.",
+    "Scenario 7 requests missing context without inferring a cause."
+  ],
+  "minor_wording_note": "'Both ends are excluded' means the two reporting-period end dates. Clearer wording: Both periods include their start date and exclude their end date.",
+  "pending": [
+    "Update documentation with the live model contract results.",
+    "Verify another team member's environment.",
+    "Test agent and interface integration."
+  ]
+}

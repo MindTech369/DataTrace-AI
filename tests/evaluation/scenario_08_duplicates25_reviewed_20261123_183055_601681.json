@@ -1,0 +1,73 @@
+{
+  "scenario_id": 8,
+  "scenario_name": "Different duplicate count — 25 copied rows",
+  "saved_at_utc": "2026-11-23T18:30:55.600699+00:00",
+  "payload": {
+    "question": "Report A counts rows and report B counts distinct order IDs in the same synthetic test table. Why do their counts differ, and does adding copied rows change the delivered-order KPI?",
+    "report_settings": {
+      "source_table": "orders_duplicate_test",
+      "database_scope": "Separate temporary in-memory database for scenario 8; not the table stored in datatrace.db.",
+      "date_field": "order_purchase_timestamp",
+      "start_date": "2018-01-01",
+      "end_date_exclusive": "2018-02-01",
+      "status_for_both_reports": "delivered",
+      "report_a_method": "COUNT(*)",
+      "report_b_method": "COUNT(DISTINCT order_id)",
+      "same_source_rows": true,
+      "same_database_state": true,
+      "null_order_ids": 0,
+      "fixture_construction": "7069 unique January delivered orders, sorted by order_id, plus one copy of each of the first 25 rows.",
+      "settings_origin": "Known settings of a controlled test case"
+    },
+    "computed_evidence": {
+      "total_rows": 7094,
+      "unique_orders": 7069,
+      "extra_duplicate_rows": 25,
+      "repeated_order_id_count": 25,
+      "delivered_order_kpi": 7069
+    },
+    "references": [
+      {
+        "chunk_id": "kpi_definition.md::section_1",
+        "text": "## KPI Definition: Delivered Order Count\n- KPI ID: delivered_order_count\n- Source table: orders\n- Grain: One row per order.\n- Calculation: Count distinct order_id values.\n- Status filter: order_status = 'delivered'.\n- Date field: order_purchase_timestamp.\n- Date boundaries: Include the start date and exclude the end date.\n- Interpretation: Orders purchased during the selected period whose\n  recorded status in the dataset is delivered.\n- Limitation: This does not establish whether an order had already\n  been delivered by the end of the selected period.\n- Missing values: Missing approval or delivery timestamps alone do\n  not exclude an order from this KPI.\n- Duplicate handling: Repeated order IDs must not increase the KPI.\n- Rule ownership: This is a project-defined KPI, not an official\n  business definition supplied by Olist."
+      },
+      {
+        "chunk_id": "investigation_rules.md::section_4",
+        "text": "Investigation Rules\n\n### RULE-03: Duplicate Orders\nIn the orders table, order_id should identify one order.\nRepeated order IDs can inflate row counts.\nCount distinct order IDs for the delivered_order_count KPI.\nDo not apply this uniqueness rule to the order_items table."
+      }
+    ],
+    "known_limitations": [
+      "This finding applies only to the synthetic scenario 8 table in the separate temporary database.",
+      "The test does not establish whether other tables contain duplicates.",
+      "Recorded delivered status does not establish delivery by the reporting-period end."
+    ]
+  },
+  "original_result": {
+    "answer": "1. Finding  \nGiven the supplied report settings for the synthetic test table \"orders_duplicate_test,\" Report A counts all rows including duplicates (COUNT(*)), yielding 7094 rows, while Report B counts distinct order IDs (COUNT(DISTINCT order_id)), yielding 7069 unique delivered orders. The count differs because Report A includes duplicated rows of the same orders, whereas Report B does not. Adding copied rows increases the row count but does not increase the delivered-order KPI, since duplicates of the same order ID do not inflate the KPI measure.\n\n2. Computed evidence  \n- Total rows (Report A) = 7094  \n- Unique order IDs (Report B) = 7069  \n- Extra duplicate rows = 25 (copies of first 25 rows)  \n- Repeated order ID count = 25  \n- Delivered-order KPI (distinct order IDs) = 7069 [computed_evidence]\n\n3. Relevant rules  \n- The delivered_order_count KPI requires counting distinct order IDs with order_status = 'delivered' in the purchase period, ignoring duplicates [kpi_definition.md::section_1].  \n- Duplicate order IDs inflate row counts but must not increase the delivered_order_count KPI [investigation_rules.md::section_4, RULE-03].  \n\n4. Limitations  \n- This finding applies only to the synthetic scenario 8 table in the separate temporary database.  \n- The test does not establish duplicate presence or effects in other tables.  \n- Recorded delivered status does not confirm delivery by period end and does not affect KPI counting here.",
+    "response_id": "resp_0f523ce9d5a86bf9016b0485f5796c87d28655212d9522f34d",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "input_tokens": 1399,
+    "output_tokens": 316,
+    "citation_ids_valid": false,
+    "validation_error": "Unsupported citation: RULE-03"
+  },
+  "corrected_result": {
+    "answer": "1. Finding  \nGiven the supplied report settings for the synthetic test table \"orders_duplicate_test,\" Report A counts all rows including duplicates (COUNT(*)), yielding 7094 rows, while Report B counts distinct order IDs (COUNT(DISTINCT order_id)), yielding 7069 unique delivered orders. The count differs because Report A includes duplicated rows of the same orders, whereas Report B does not. Adding copied rows increases the row count but does not increase the delivered-order KPI, since duplicates of the same order ID do not inflate the KPI measure.\n\n2. Computed evidence  \n- Total rows (Report A) = 7094  \n- Unique order IDs (Report B) = 7069  \n- Extra duplicate rows = 25 (copies of first 25 rows)  \n- Repeated order ID count = 25  \n- Delivered-order KPI (distinct order IDs) = 7069 [computed_evidence]\n\n3. Relevant rules  \n- The delivered_order_count KPI requires counting distinct order IDs with order_status = 'delivered' in the purchase period, ignoring duplicates [kpi_definition.md::section_1].  \n- Duplicate order IDs inflate row counts but must not increase the delivered_order_count KPI [investigation_rules.md::section_4].  \n\n4. Limitations  \n- This finding applies only to the synthetic scenario 8 table in the separate temporary database.  \n- The test does not establish duplicate presence or effects in other tables.  \n- Recorded delivered status does not confirm delivery by period end and does not affect KPI counting here.",
+    "citation_ids_valid": true,
+    "word_count_whitespace": 215,
+    "correction_method": "Explicit post-generation citation edit",
+    "correction": {
+      "before": "[investigation_rules.md::section_4, RULE-03]",
+      "after": "[investigation_rules.md::section_4]"
+    }
+  },
+  "review": {
+    "status": "accepted_after_citation_correction",
+    "calculation_matches_independent_pandas": true,
+    "counts_and_explanation_correct": true,
+    "distinct_kpi_unchanged": true,
+    "synthetic_scope_correct": true,
+    "raw_response_passed_citation_validation": false,
+    "note": "The raw answer correctly explains 7094 rows, 7069 unique orders and 25 extra rows, but failed citation validation. Only the redundant RULE-03 alias was removed from a citation already containing the correct supplied chunk ID. The original answer is preserved. No new model request was sent."
+  }
+}

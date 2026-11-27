@@ -1,0 +1,14 @@
+{
+  "scenario_id": 7,
+  "scenario_name": "Missing report context — deterministic guard",
+  "saved_at_utc": "2026-11-23T18:27:25.470578+00:00",
+  "status": "guard_checks_passed",
+  "model_test_status": "previous_two_attempts_failed",
+  "checks": {
+    "complete_scenarios_4_5_6_reach_api_boundary": true,
+    "unknown_filter_with_evidence_blocked": true,
+    "missing_evidence_with_complete_settings_blocked": true
+  },
+  "api_requests_sent": 0,
+  "limitations": "Tests verify pre-generation blocking and routing only. They do not establish improved model behavior, complete schema validation, or agent/interface integration."
+}

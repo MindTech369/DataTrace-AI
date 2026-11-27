@@ -1,0 +1,88 @@
+{
+  "scenario_id": 5,
+  "scenario_name": "Combined status-filter and date-range differences",
+  "saved_at_utc": "2026-11-23T08:50:11.664493+00:00",
+  "payload": {
+    "question": "Report A counts all unique orders purchased throughout January 2018. Report B counts only unique orders with recorded status delivered and excludes purchases on January 31. Explain both contributions to the difference without double-counting.",
+    "report_settings": {
+      "source_table": "orders",
+      "date_field": "order_purchase_timestamp",
+      "counting_method": "COUNT(DISTINCT order_id)",
+      "report_a": {
+        "start_date": "2018-01-01",
+        "end_date_exclusive": "2018-02-01",
+        "status": "all"
+      },
+      "report_b": {
+        "start_date": "2018-01-01",
+        "end_date_exclusive": "2018-01-31",
+        "status": "delivered"
+      },
+      "same_database_state": true,
+      "settings_origin": "Known settings of a controlled test case"
+    },
+    "computed_evidence": {
+      "report_a_count": 7269,
+      "report_b_count": 6818,
+      "difference": 451,
+      "decomposition_order": "First apply the delivered filter to full January; then exclude January 31 among delivered orders.",
+      "status_contribution": 200,
+      "status_excluded_by_status": {
+        "shipped": 74,
+        "unavailable": 48,
+        "canceled": 34,
+        "processing": 29,
+        "invoiced": 15
+      },
+      "date_contribution_delivered_on_jan31": 251,
+      "contribution_overlap_count": 0,
+      "independent_csv_set_check_passed": true
+    },
+    "references": [
+      {
+        "chunk_id": "kpi_definition.md::section_1",
+        "text": "## KPI Definition: Delivered Order Count\n- KPI ID: delivered_order_count\n- Source table: orders\n- Grain: One row per order.\n- Calculation: Count distinct order_id values.\n- Status filter: order_status = 'delivered'.\n- Date field: order_purchase_timestamp.\n- Date boundaries: Include the start date and exclude the end date.\n- Interpretation: Orders purchased during the selected period whose\n  recorded status in the dataset is delivered.\n- Limitation: This does not establish whether an order had already\n  been delivered by the end of the selected period.\n- Missing values: Missing approval or delivery timestamps alone do\n  not exclude an order from this KPI.\n- Duplicate handling: Repeated order IDs must not increase the KPI.\n- Rule ownership: This is a project-defined KPI, not an official\n  business definition supplied by Olist."
+      },
+      {
+        "chunk_id": "investigation_rules.md::section_2",
+        "text": "Investigation Rules\n\n### RULE-01: Status Filter\nCompare reports using the same date range and counting method.\nCheck whether they include the same order statuses.\nReport the excluded statuses and their distinct order counts."
+      },
+      {
+        "chunk_id": "investigation_rules.md::section_3",
+        "text": "Investigation Rules\n\n### RULE-02: Date Range\nCompare reports using the same status filter and counting method.\nUse order_purchase_timestamp for both reports.\nInclude the start date and exclude the end date.\nCheck which orders fall within one period but not the other."
+      },
+      {
+        "chunk_id": "data_dictionary.md::section_1",
+        "text": "## Data Dictionary: Orders\n\nSource file: olist_orders_dataset.csv\nDatabase table: orders\nGrain: One row per order.\n\n| Column | Meaning | Role in this project |\n|---|---|---|\n| order_id | Unique order identifier | Used to count distinct orders and detect duplicates |\n| customer_id | Customer identifier associated with the order | Not used in the current KPI |\n| order_status | Recorded order status | Used to filter delivered orders |\n| order_purchase_timestamp | Date and time of purchase | Used to select the KPI reporting period |\n| order_approved_at | Date and time of payment approval | Not used to select the KPI reporting period |\n| order_delivered_carrier_date | Date and time the order was handed to the carrier | Not used to select the KPI reporting period |\n| order_delivered_customer_date | Actual customer delivery date and time | Not used to select the KPI reporting period |\n| order_estimated_delivery_date | Estimated delivery date | Not used to select the KPI reporting period |"
+      }
+    ],
+    "known_limitations": [
+      "Recorded delivered status does not establish delivery by the reporting-period end.",
+      "The finding applies to the supplied report settings and the same database state.",
+      "The contributions use the stated decomposition order: apply the delivered filter first, then exclude January 31 among the remaining delivered orders."
+    ]
+  },
+  "result": {
+    "answer": "1. Finding  \nGiven the supplied report settings, the difference of 451 unique orders between Report A (all orders purchased Jan 1–31) and Report B (only delivered orders purchased Jan 1–30) breaks down without overlap into two distinct contributions. First, 200 orders counted in Report A are excluded by Report B because their recorded status is not \"delivered\" (e.g., shipped, canceled). Second, 251 delivered orders purchased exactly on January 31 are counted by Report A but excluded by Report B due to its end date exclusive of January 31. There is no overlap in these contributions.\n\n2. Computed evidence  \nReport A count: 7269 orders (all statuses, Jan 1 to Feb 1 exclusive).  \nReport B count: 6818 orders (delivered only, Jan 1 to Jan 31 exclusive).  \nDifference: 451 orders.  \nDecomposition by applying filters in order:  \n- Excluding non-delivered orders contributes 200 orders difference (sum of statuses shipped, unavailable, canceled, processing, invoiced).  \n- Excluding January 31 purchases (among delivered orders) contributes 251 orders difference.  \n- The overlap count of these two contributions is zero.  \n[computed_evidence]\n\n3. Relevant rules  \n- KPI counts distinct order_ids with order_purchase_timestamp in the inclusive start date to exclusive end date range.  \n- Delivered order count KPI requires order_status = \"delivered\" but does not require actual delivery by period end [kpi_definition.md::section_1].  \n- Status filter differences cause differences in counted orders per RULE-01 [investigation_rules.md::section_2].  \n- Date range differences cause differences per RULE-02 using order_purchase_timestamp [investigation_rules.md::section_3].  \n- Report date ranges are inclusive of start date, exclusive of end date; Report B excludes Jan 31 while Report A includes it.  \n- The decomposition order applies delivered filter first, then excludes Jan 31 [known_limitations].\n\n4. Limitations  \n- Recorded delivered status does not guarantee actual delivery by period end; this does not affect count inclusion based on status alone.  \n- The description applies strictly to the same database state and the supplied report settings, as a controlled test case.  \n- The independence of the two contributions and no overlap is based on the stated decomposition order.",
+    "response_id": "resp_025dc3f041fc5210016b03fdda578087d294ea6d5917d75894",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "cited_references": [
+      "investigation_rules.md::section_2",
+      "investigation_rules.md::section_3",
+      "kpi_definition.md::section_1"
+    ],
+    "citation_ids_valid": true,
+    "input_tokens": 1548,
+    "output_tokens": 485
+  },
+  "review": {
+    "status": "accepted_with_minor_note",
+    "calculation_matches_independent_csv": true,
+    "counts_and_explanation_correct": true,
+    "both_contributions_explained": true,
+    "no_double_counting": true,
+    "citation_ids_valid": true,
+    "word_count_whitespace": 331,
+    "note": "Correctly explains 451 = 200 non-delivered January orders + 251 delivered orders purchased on January 31. The contributions are disjoint under the stated decomposition. The response exceeds the requested 250-word limit. 'Independence' should be phrased as 'non-overlap'; statistical independence was not tested."
+  }
+}

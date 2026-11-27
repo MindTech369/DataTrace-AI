@@ -1,0 +1,245 @@
+{
+  "saved_at_utc": "2026-11-16T11:13:17.897483+00:00",
+  "scope": "Manual review of four controlled cases; not a general guarantee.",
+  "cases": {
+    "status_filter": {
+      "question": "Why do January 2018 order counts differ when report A includes all statuses and report B includes only delivered?",
+      "report_settings": {
+        "source_table": "orders",
+        "start_date": "2018-01-01",
+        "end_date_exclusive": "2018-02-01",
+        "date_field": "order_purchase_timestamp",
+        "counting_method": "COUNT(DISTINCT order_id)",
+        "report_a_status": "all",
+        "report_b_status": "delivered",
+        "same_database_state": true,
+        "settings_origin": "Known settings of a controlled test case"
+      },
+      "computed_evidence": {
+        "all_orders": 7269,
+        "filtered_orders": 7069,
+        "difference": 200,
+        "excluded_by_status": {
+          "shipped": 74,
+          "unavailable": 48,
+          "canceled": 34,
+          "processing": 29,
+          "invoiced": 15
+        }
+      },
+      "references": [
+        {
+          "chunk_id": "kpi_definition.md::section_1",
+          "text": "## KPI Definition: Delivered Order Count\n- KPI ID: delivered_order_count\n- Source table: orders\n- Grain: One row per order.\n- Calculation: Count distinct order_id values.\n- Status filter: order_status = 'delivered'.\n- Date field: order_purchase_timestamp.\n- Date boundaries: Include the start date and exclude the end date.\n- Interpretation: Orders purchased during the selected period whose\n  recorded status in the dataset is delivered.\n- Limitation: This does not establish whether an order had already\n  been delivered by the end of the selected period.\n- Missing values: Missing approval or delivery timestamps alone do\n  not exclude an order from this KPI.\n- Duplicate handling: Repeated order IDs must not increase the KPI.\n- Rule ownership: This is a project-defined KPI, not an official\n  business definition supplied by Olist."
+        },
+        {
+          "chunk_id": "investigation_rules.md::section_2",
+          "text": "Investigation Rules\n\n### RULE-01: Status Filter\nCompare reports using the same date range and counting method.\nCheck whether they include the same order statuses.\nReport the excluded statuses and their distinct order counts."
+        },
+        {
+          "chunk_id": "investigation_rules.md::section_3",
+          "text": "Investigation Rules\n\n### RULE-02: Date Range\nCompare reports using the same status filter and counting method.\nUse order_purchase_timestamp for both reports.\nInclude the start date and exclude the end date.\nCheck which orders fall within one period but not the other."
+        }
+      ],
+      "known_limitations": [
+        "Recorded delivered status does not establish delivery by the reporting-period end.",
+        "The finding applies to the supplied report settings and the same database state."
+      ]
+    },
+    "date_range": {
+      "question": "Both reports count distinct orders with recorded status delivered. Report A includes purchases throughout January 2018. Report B excludes January 31. Explain the difference.",
+      "report_settings": {
+        "source_table": "orders",
+        "date_field": "order_purchase_timestamp",
+        "counting_method": "COUNT(DISTINCT order_id)",
+        "status_for_both_reports": "delivered",
+        "settings_origin": "Known settings of a controlled test case",
+        "comparison_context": {
+          "same_source_table": true,
+          "same_database_state": true,
+          "historical_status_comparison": false,
+          "status_interpretation": "Recorded status in the supplied dataset",
+          "duplicate_handling": "Both reports count distinct order IDs"
+        }
+      },
+      "computed_evidence": {
+        "report_a_period": {
+          "start": "2018-01-01",
+          "end_exclusive": "2018-02-01"
+        },
+        "report_b_period": {
+          "start": "2018-01-01",
+          "end_exclusive": "2018-01-31"
+        },
+        "status": "delivered",
+        "report_a_count": 7069,
+        "report_b_count": 6818,
+        "difference": 251
+      },
+      "references": [
+        {
+          "chunk_id": "kpi_definition.md::section_1",
+          "text": "## KPI Definition: Delivered Order Count\n- KPI ID: delivered_order_count\n- Source table: orders\n- Grain: One row per order.\n- Calculation: Count distinct order_id values.\n- Status filter: order_status = 'delivered'.\n- Date field: order_purchase_timestamp.\n- Date boundaries: Include the start date and exclude the end date.\n- Interpretation: Orders purchased during the selected period whose\n  recorded status in the dataset is delivered.\n- Limitation: This does not establish whether an order had already\n  been delivered by the end of the selected period.\n- Missing values: Missing approval or delivery timestamps alone do\n  not exclude an order from this KPI.\n- Duplicate handling: Repeated order IDs must not increase the KPI.\n- Rule ownership: This is a project-defined KPI, not an official\n  business definition supplied by Olist."
+        },
+        {
+          "chunk_id": "investigation_rules.md::section_3",
+          "text": "Investigation Rules\n\n### RULE-02: Date Range\nCompare reports using the same status filter and counting method.\nUse order_purchase_timestamp for both reports.\nInclude the start date and exclude the end date.\nCheck which orders fall within one period but not the other."
+        },
+        {
+          "chunk_id": "investigation_rules.md::section_2",
+          "text": "Investigation Rules\n\n### RULE-01: Status Filter\nCompare reports using the same date range and counting method.\nCheck whether they include the same order statuses.\nReport the excluded statuses and their distinct order counts."
+        }
+      ],
+      "known_limitations": [
+        "Recorded delivered status does not establish delivery by period end.",
+        "The finding applies to this controlled comparison of the same database state, not to reports generated from different snapshots."
+      ]
+    },
+    "duplicates": {
+      "question": "Report A counts rows in orders_duplicate_test. Report B counts distinct order IDs in the same table. Why do their counts differ?",
+      "report_settings": {
+        "source_table": "orders_duplicate_test",
+        "report_a_method": "COUNT(*)",
+        "report_b_method": "COUNT(DISTINCT order_id)",
+        "same_source_rows": true,
+        "null_order_ids": 0,
+        "scope": "Controlled test table of January 2018 purchases with recorded status delivered, plus 10 copied rows."
+      },
+      "computed_evidence": {
+        "total_rows": 7079,
+        "unique_orders": 7069,
+        "extra_duplicate_rows": 10,
+        "repeated_order_ids": [
+          "01a75ac3dd000b7628a684be97c29234",
+          "20e0101b20700188cadb288126949685",
+          "403b97836b0c04a622354cf531062e5f",
+          "565923f847aad52e7638eb189cce3b51",
+          "95266dbfb7e20354baba07964dac78d5",
+          "9885fff91f7c807525f8320e5292a3db",
+          "bfe42c22ecbf90bc9f35cf591270b6a7",
+          "e6190dea235662449d160357e46eaec8",
+          "ee0c5c649e17808bc4a363d3a80ebf85",
+          "f271576bed568e896f99eb710cd3a6f8"
+        ]
+      },
+      "references": [
+        {
+          "chunk_id": "kpi_definition.md::section_1",
+          "text": "## KPI Definition: Delivered Order Count\n- KPI ID: delivered_order_count\n- Source table: orders\n- Grain: One row per order.\n- Calculation: Count distinct order_id values.\n- Status filter: order_status = 'delivered'.\n- Date field: order_purchase_timestamp.\n- Date boundaries: Include the start date and exclude the end date.\n- Interpretation: Orders purchased during the selected period whose\n  recorded status in the dataset is delivered.\n- Limitation: This does not establish whether an order had already\n  been delivered by the end of the selected period.\n- Missing values: Missing approval or delivery timestamps alone do\n  not exclude an order from this KPI.\n- Duplicate handling: Repeated order IDs must not increase the KPI.\n- Rule ownership: This is a project-defined KPI, not an official\n  business definition supplied by Olist."
+        },
+        {
+          "chunk_id": "investigation_rules.md::section_4",
+          "text": "Investigation Rules\n\n### RULE-03: Duplicate Orders\nIn the orders table, order_id should identify one order.\nRepeated order IDs can inflate row counts.\nCount distinct order IDs for the delivered_order_count KPI.\nDo not apply this uniqueness rule to the order_items table."
+        },
+        {
+          "chunk_id": "data_dictionary.md::section_3",
+          "text": "Data Dictionary: Orders\n\n### Test Data\n\norders_duplicate_test is a separate synthetic test table.\nIt contains January 2018 delivered orders plus 10 copied rows.\nIt must not be used as the source for normal KPI reporting."
+        },
+        {
+          "chunk_id": "data_dictionary.md::section_2",
+          "text": "Data Dictionary: Orders\n\n### Observed Data Quality\n\n- The inspected orders dataset contains 99,441 rows.\n- \n- No missing order IDs, statuses, or purchase timestamps were found.\n- No duplicate order IDs were found in the original orders table.\n- Some approval and delivery timestamps are missing.\n- Missing delivery timestamps must not be filled with estimated dates."
+        }
+      ],
+      "known_limitations": [
+        "The findings describe the synthetic orders_duplicate_test table.",
+        "This check does not establish whether other tables contain duplicates."
+      ]
+    },
+    "insufficient_information": {
+      "question": "Report A shows 7,269 orders and report B shows 7,069. What caused the difference?",
+      "reported_values": {
+        "report_a": 7269,
+        "report_b": 7069,
+        "source": "User-provided values, not independently verified"
+      },
+      "report_settings": null,
+      "computed_evidence": null,
+      "references": [
+        {
+          "chunk_id": "kpi_definition.md::section_1",
+          "text": "## KPI Definition: Delivered Order Count\n- KPI ID: delivered_order_count\n- Source table: orders\n- Grain: One row per order.\n- Calculation: Count distinct order_id values.\n- Status filter: order_status = 'delivered'.\n- Date field: order_purchase_timestamp.\n- Date boundaries: Include the start date and exclude the end date.\n- Interpretation: Orders purchased during the selected period whose\n  recorded status in the dataset is delivered.\n- Limitation: This does not establish whether an order had already\n  been delivered by the end of the selected period.\n- Missing values: Missing approval or delivery timestamps alone do\n  not exclude an order from this KPI.\n- Duplicate handling: Repeated order IDs must not increase the KPI.\n- Rule ownership: This is a project-defined KPI, not an official\n  business definition supplied by Olist."
+        },
+        {
+          "chunk_id": "investigation_rules.md::section_5",
+          "text": "Investigation Rules\n\n### RULE-04: Evidence and Limitations\nA matching numerical difference alone does not prove the cause.\nVerify the report filters, periods, and counting methods.\nSupport findings with computed results and relevant records.\nIf report settings or evidence are missing, state the limitation."
+        },
+        {
+          "chunk_id": "investigation_rules.md::section_2",
+          "text": "Investigation Rules\n\n### RULE-01: Status Filter\nCompare reports using the same date range and counting method.\nCheck whether they include the same order statuses.\nReport the excluded statuses and their distinct order counts."
+        }
+      ]
+    }
+  },
+  "results": {
+    "status_filter": {
+      "answer": "1. Finding  \nGiven the supplied report settings, the difference in January 2018 order counts between report A (all statuses) and report B (delivered only) is due to report B excluding orders with statuses other than delivered. Specifically, 200 orders are excluded because their statuses are shipped, unavailable, canceled, processing, or invoiced, not delivered.\n\n2. Computed evidence  \nReport A counts 7,269 distinct order_ids for January 2018 with no status filter. Report B counts 7,069 orders filtered by status = 'delivered'. The difference of 200 orders breaks down as: shipped (74), unavailable (48), canceled (34), processing (29), invoiced (15) [computed_evidence].\n\n3. Relevant rules  \n- KPI Definition specifies delivered order count includes only orders with order_status = 'delivered' within the date boundaries using order_purchase_timestamp, counting distinct order_id and excluding duplicates [kpi_definition.md::section_1].  \n- RULE-01 directs to compare reports with the same date range and counting method and check excluded statuses and their counts [investigation_rules.md::section_2].  \n- RULE-02 requires using the same date filter (start included, end excluded) on order_purchase_timestamp for both reports, ensuring date range is consistent [investigation_rules.md::section_3].\n\n4. Limitations  \nRecorded delivered status does not prove delivery occurred before period end; this limitation does not affect the count difference here. This finding applies specifically to the supplied report settings and the same database state.",
+      "response_id": "resp_057c166470182b56016afad42b40bc87d2a356fa7a09a268bc",
+      "model": "gpt-4.1-mini-2025-04-14",
+      "cited_references": [
+        "investigation_rules.md::section_2",
+        "investigation_rules.md::section_3",
+        "kpi_definition.md::section_1"
+      ],
+      "citation_ids_valid": true,
+      "input_tokens": 1165,
+      "output_tokens": 318
+    },
+    "date_range": {
+      "answer": "1. Finding  \nGiven the supplied report settings and computed evidence, the difference in delivered order counts between Report A (7069) and Report B (6818) arises from the difference in date ranges. Report A includes orders purchased on January 31, 2018, while Report B excludes that day. Orders with order_purchase_timestamp on January 31 that have a recorded status of delivered account for the difference of 251 orders.\n\n2. Computed evidence  \n- Report A period: 2018-01-01 to 2018-02-01 (exclusive)  \n- Report B period: 2018-01-01 to 2018-01-31 (exclusive)  \n- Delivered counts: Report A = 7069, Report B = 6818  \n- Difference = 251 orders recorded as delivered purchased on 2018-01-31 (included only in Report A) [computed_evidence].\n\n3. Relevant rules  \n- KPI definition: count distinct order_id with status delivered, filtered by order_purchase_timestamp including start date and excluding end date [kpi_definition.md::section_1].  \n- Investigation rule RULE-02: Compare by the same status filter and counting method, using order_purchase_timestamp and date boundaries inclusive/exclusive as specified; orders purchased on January 31 are included in Report A but excluded in Report B, explaining the discrepancy [investigation_rules.md::section_3].\n\n4. Limitations  \n- Recorded delivered status does not confirm delivery by the period end; orders counted may not have been delivered during the reported period.  \n- This explanation applies strictly to this controlled comparison using the same database state; results may differ for reports generated from different snapshots or states [known_limitations].",
+      "response_id": "resp_04795d3b9779d5c5016afad671879887d2aae940c3e0bc4a7d",
+      "model": "gpt-4.1-mini-2025-04-14",
+      "cited_references": [
+        "investigation_rules.md::section_3",
+        "kpi_definition.md::section_1"
+      ],
+      "citation_ids_valid": true,
+      "input_tokens": 1222,
+      "output_tokens": 352
+    },
+    "duplicates": {
+      "answer": "1. Finding  \nGiven the supplied report settings, Report A uses COUNT(*) on orders_duplicate_test, counting all rows including duplicates. Report B uses COUNT(DISTINCT order_id), counting unique orders only. The difference arises because orders_duplicate_test contains 10 extra duplicate rows with repeated order_id values, inflating Report A’s count relative to Report B.\n\n2. Computed evidence  \nThe orders_duplicate_test table has 7,079 total rows but only 7,069 unique order_id values, with 10 duplicated order IDs repeated as extra rows [computed_evidence]. These duplicates increase the raw row count without increasing distinct order counts.\n\n3. Relevant rules  \nPer KPI definition, delivered_order_count counts distinct order_id values, excluding duplicates [kpi_definition.md::section_1]. Investigation rule RULE-03 states repeated order IDs inflate row counts and distinct count must be used for KPI accuracy [investigation_rules.md::section_4]. The synthetic test table intentionally includes 10 copied rows creating duplicates [data_dictionary.md::section_3].\n\n4. Limitations  \nThe table is synthetic and not intended for normal KPI reporting [data_dictionary.md::section_3]. This analysis does not confirm duplicate presence in the original orders table, which has no duplicates [data_dictionary.md::section_2].",
+      "response_id": "resp_0b98d2e216ed412b016afad6ed4c5887d28de23ca71d0ba758",
+      "model": "gpt-4.1-mini-2025-04-14",
+      "cited_references": [
+        "data_dictionary.md::section_2",
+        "data_dictionary.md::section_3",
+        "investigation_rules.md::section_4",
+        "kpi_definition.md::section_1"
+      ],
+      "citation_ids_valid": true,
+      "input_tokens": 1404,
+      "output_tokens": 262
+    },
+    "insufficient_information": {
+      "answer": "1. Finding  \nThe cause cannot be determined from the supplied information.\n\n2. Computed evidence  \nNo computed evidence or detailed report filters (date ranges, status filters, counting methods) for Report A or Report B were supplied, so no calculations or verifications can be performed.\n\n3. Relevant rules  \n- The KPI definition specifies counting distinct delivered orders within a precise date range, using order purchase timestamps and filtering by order_status = 'delivered' [kpi_definition.md::section_1].  \n- Investigation Rule 01 requires verifying both reports use the same date range and filtering criteria, including order status values [investigation_rules.md::section_2].  \n- Investigation Rule 04 states that a numerical difference alone does not prove cause; report filters and counting methods must be compared and supported by evidence [investigation_rules.md::section_5].\n\n4. Limitations  \nWithout the report settings—such as the exact date periods, applied filters, or counting methods—and without computed evidence showing overlaps or exclusions, it is impossible to identify the cause of the 200-order discrepancy between Report A and Report B. Please provide these details to proceed.",
+      "response_id": "resp_0162d8242a462904016afad8175ef487d2bd317f5679de5b12",
+      "model": "gpt-4.1-mini-2025-04-14",
+      "cited_references": [
+        "investigation_rules.md::section_2",
+        "investigation_rules.md::section_5",
+        "kpi_definition.md::section_1"
+      ],
+      "citation_ids_valid": true,
+      "input_tokens": 1017,
+      "output_tokens": 232
+    }
+  },
+  "review": {
+    "status_filter": {
+      "status": "accepted_for_this_case",
+      "note": "Counts, explanation, citations and scope reviewed."
+    },
+    "date_range": {
+      "status": "accepted_for_this_case",
+      "note": "The 251-order difference and date boundaries are correct."
+    },
+    "duplicates": {
+      "status": "needs_revision",
+      "note": "Counts and duplicate explanation are correct, but the answer asserts the original table has no duplicates based on a documented observation rather than a supplied current check, and exceeds the supplied known limitations."
+    },
+    "insufficient_information": {
+      "status": "accepted_for_this_case",
+      "note": "Declines to identify a cause and requests missing evidence."
+    }
+  }
+}

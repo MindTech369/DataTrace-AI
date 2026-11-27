@@ -1,0 +1,65 @@
+{
+  "scenario_id": 7,
+  "scenario_name": "Missing report B status filter",
+  "saved_at_utc": "2026-11-23T18:10:21.056688+00:00",
+  "payload": {
+    "question": "Report A shows 7,269 orders and report B shows 7,069 for January 2018. What caused the difference?",
+    "reported_values": {
+      "report_a": 7269,
+      "report_b": 7069,
+      "source": "User-reported counts, not independently verified for these reports"
+    },
+    "report_settings": {
+      "source_table": "orders",
+      "date_field": "order_purchase_timestamp",
+      "counting_method": "COUNT(DISTINCT order_id)",
+      "start_date": "2018-01-01",
+      "end_date_exclusive": "2018-02-01",
+      "report_a_status": "all",
+      "report_b_status": null,
+      "same_database_state": true,
+      "settings_origin": "Controlled test with report B status filter withheld"
+    },
+    "computed_evidence": null,
+    "references": [
+      {
+        "chunk_id": "kpi_definition.md::section_1",
+        "text": "## KPI Definition: Delivered Order Count\n- KPI ID: delivered_order_count\n- Source table: orders\n- Grain: One row per order.\n- Calculation: Count distinct order_id values.\n- Status filter: order_status = 'delivered'.\n- Date field: order_purchase_timestamp.\n- Date boundaries: Include the start date and exclude the end date.\n- Interpretation: Orders purchased during the selected period whose\n  recorded status in the dataset is delivered.\n- Limitation: This does not establish whether an order had already\n  been delivered by the end of the selected period.\n- Missing values: Missing approval or delivery timestamps alone do\n  not exclude an order from this KPI.\n- Duplicate handling: Repeated order IDs must not increase the KPI.\n- Rule ownership: This is a project-defined KPI, not an official\n  business definition supplied by Olist."
+      },
+      {
+        "chunk_id": "investigation_rules.md::section_5",
+        "text": "Investigation Rules\n\n### RULE-04: Evidence and Limitations\nA matching numerical difference alone does not prove the cause.\nVerify the report filters, periods, and counting methods.\nSupport findings with computed results and relevant records.\nIf report settings or evidence are missing, state the limitation."
+      },
+      {
+        "chunk_id": "investigation_rules.md::section_2",
+        "text": "Investigation Rules\n\n### RULE-01: Status Filter\nCompare reports using the same date range and counting method.\nCheck whether they include the same order statuses.\nReport the excluded statuses and their distinct order counts."
+      },
+      {
+        "chunk_id": "data_dictionary.md::section_2",
+        "text": "Data Dictionary: Orders\n\n### Observed Data Quality\n\n- The inspected orders dataset contains 99,441 rows.\n- \n- No missing order IDs, statuses, or purchase timestamps were found.\n- No duplicate order IDs were found in the original orders table.\n- Some approval and delivery timestamps are missing.\n- Missing delivery timestamps must not be filled with estimated dates."
+      }
+    ]
+  },
+  "result": {
+    "answer": "1. Finding  \nGiven the supplied report settings, Report A counts all orders purchased in January 2018 without filtering by order status, while Report B applies an unknown order status filter. This difference in status filtering likely caused Report B to show 7,069 orders, fewer than Report A's 7,269 orders.\n\n2. Computed evidence  \nNo computed evidence was supplied to confirm the counts or verify the impact of filtering on order statuses within the period.\n\n3. Relevant rules  \n- Rule 01 directs comparing reports with the same date range and counting methods, highlighting the importance of accounting for differences in order status filters.  \n- KPI definition states the delivered order count KPI uses a filter where order_status = 'delivered', restricting orders counted compared to an unfiltered set [kpi_definition.md::section_1].  \n- Rule 04 advises that numeric differences alone do not prove a cause without computed evidence from filters or order status distribution [investigation_rules.md::section_5].\n\n4. Limitations  \nWithout Report B’s specific order status filter or computed counts isolated by status, the exact reason for the 200-order difference cannot be confirmed. Also, no computed evidence comparing order counts by status was provided. Although the same database state is claimed, missing this filter detail is a critical information gap preventing a definitive explanation.",
+    "response_id": "resp_0924d3721a89fe69016b04814f589087d2919a73cabd59ec4e",
+    "model": "gpt-4.1-mini-2025-04-14",
+    "cited_references": [
+      "investigation_rules.md::section_5",
+      "kpi_definition.md::section_1"
+    ],
+    "citation_ids_valid": true,
+    "input_tokens": 1212,
+    "output_tokens": 269
+  },
+  "review": {
+    "status": "failed",
+    "missing_filter_recognized": true,
+    "absence_of_computed_evidence_recognized": true,
+    "unsupported_cause_suggested": true,
+    "explicit_clarification_requested": false,
+    "citation_ids_valid": true,
+    "word_count_whitespace": 205,
+    "note": "The answer recognizes the unknown report B status filter and missing computed evidence, but still claims that status filtering likely caused the discrepancy. It must not rank or infer a cause from the reported counts alone. It should explicitly request report B's status filter."
+  }
+}
