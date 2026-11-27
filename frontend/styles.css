@@ -220,3 +220,13 @@ td textarea { min-width: 8rem; font-size: .82rem; }
   .table-scroll,pre { overflow: visible; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+
+.demo-toggle { display: flex; gap: .3rem; align-items: center; font-size: .8rem; }
+.demo-toggle input { width: 1.1rem; }
+.required-fields { display: grid; gap: .35rem; }
+.field-error { color: var(--red); font-size: .85rem; }
+[aria-invalid="true"] { border-color: var(--red); }
+.event-log { max-height: 13rem; overflow: auto; font-size: .8rem; }
+.report-text { white-space: pre-wrap; }
+.clarification { border-inline-start: .24rem solid var(--amber); }
+#steps { grid-template-columns: repeat(auto-fit,minmax(5.4rem,1fr)); }

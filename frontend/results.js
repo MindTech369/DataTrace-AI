@@ -1,4 +1,4 @@
-import {USE_MOCK, getTestCases, runAllTests, runInvestigation} from './api.js';
+import {USE_MOCK, setDemoMode, getTestCases, runAllTests, runInvestigation} from './api.js';
 import {evaluationRows, exportRows, renderEvaluation} from './evaluation.js';
 import {translate} from './i18n.js';
 import {list, node, renderResult} from './resultView.js';
@@ -8,7 +8,7 @@ const root = document.documentElement;
 const form = $('#investigation');
 const run = $('#run');
 const evaluate = $('#evaluate');
-const stepIds = ['scope','retrieve','plan','checks','verify'];
+const stepIds = ['scope','understand','retrieve','plan','checks','verify','report'];
 const scenarioIds = ['date_range','status_filter','duplicates'];
 const routeIds = ['investigate','evaluation','about'];
 const icons = {date_range:'◷', status_filter:'≡', duplicates:'▱', outside_scope:'↗'};
@@ -35,6 +35,9 @@ let statusKey = 'ready';
 let evaluationMessage;
 let stepStates = {};
 let toastTimer;
+let events = [];
+const modeDrafts = {};
+const requiredFields = ['user_problem','report_a','report_b','data_source'];
 const t = (key) => translate(language, key);
 
 function showRoute() {
@@ -110,6 +113,11 @@ function renderSteps() {
   }));
 }
 
+function renderEvents() {
+  $('#event-log').replaceChildren(...events.map((event) => node('li','',
+    `${t(event.id + 'Step')} · ${t(event.status)} · ${t('attempt')} ${event.attempt} / ${event.max_attempts}`)));
+}
+
 function renderExamples() {
   $('#examples').replaceChildren();
   $('#extra-examples').replaceChildren();
@@ -130,12 +138,8 @@ function renderExamples() {
     button.append(symbol, copy);
     button.addEventListener('click', () => {
       selectedCase = item.id;
-      form.elements.problem.value = item.input.problem ?? '';
-      form.elements.kpi.value = item.input.kpi ?? '';
-      form.elements.reportA.value = item.input.report_a ?? '';
-      form.elements.reportB.value = item.input.report_b ?? '';
-      form.elements.dateRange.value = item.input.date_range ?? '';
-      form.elements.filters.value = item.input.filters ?? '';
+      for (const key of requiredFields) form.elements[key].value = item.input[key] ?? '';
+      validateFields(item.input, false);
       showMessage();
       for (const card of form.querySelectorAll('[aria-pressed]')) {
         card.setAttribute('aria-pressed', String(card === button));
@@ -171,55 +175,70 @@ function renderOutput() {
 }
 
 function readInput() {
-  const source = new FormData(form);
-  const values = {};
-  for (const [control, key] of Object.entries({
-    problem:'problem', kpi:'kpi', dateRange:'date_range', filters:'filters', reportA:'report_a', reportB:'report_b'
-  })) {
-    const value = source.get(control).trim();
-    if (value !== '') values[key] = control.startsWith('report') ? Number(value) : value;
+  return Object.fromEntries(requiredFields.map((key) => [key, form.elements[key].value.trim()]));
+}
+
+function validateFields(input, show = true, serverFields = {}) {
+  let valid = true;
+  for (const key of requiredFields) {
+    const invalid = Boolean(serverFields[key]) || typeof input[key] !== 'string' || !input[key].trim();
+    const field = form.elements[key];
+    const error = document.getElementById('error-' + key);
+    field.setAttribute('aria-invalid', String(show && invalid));
+    error.hidden = !show || !invalid;
+    error.textContent = invalid ? t('requiredText') : '';
+    valid &&= !invalid;
   }
-  return values;
+  return valid;
 }
 
 async function investigate(input) {
   if (run.disabled) return;
   run.disabled = true;
+  $('#demo-toggle').disabled = true;
   $('#retry').hidden = true;
   renderExamples();
   lastInput = input;
   lastResult = undefined;
   lastCase = undefined;
-  stepStates = USE_MOCK ? {} : {scope:'running'};
+  stepStates = {};
+  events = [];
+  renderEvents();
   showMessage();
   setStatus('running');
   renderSteps();
   renderOutput();
   $('#result').setAttribute('aria-busy', 'true');
   try {
-    const data = await runInvestigation(input, {onStep(id, status) {
+    const data = await runInvestigation(input, {onStep(id, status, event) {
+      if (event) { events.push(event); renderEvents(); }
       stepStates[id] = status;
       renderSteps();
     }});
     lastResult = data;
     if (USE_MOCK) {
       lastCase = cases.find((item) =>
-        item.input.problem === input.problem && item.result.cause_code === data.cause_code);
+        item.input.user_problem === input.user_problem && item.result.cause_code === data.cause_code);
     }
     stepStates = Object.fromEntries(list(data.steps)
       .filter((step) => stepIds.includes(step.id) && ['done','failed','skipped'].includes(step.status))
       .map((step) => [step.id, step.status]));
     for (const id of stepIds) stepStates[id] ??= 'skipped';
     if (data.status === 'out_of_scope') showMessage('scopeMessage');
-    setStatus('completed');
-  } catch {
+    if (data.execution_status === 'failed') {
+      showMessage('agentFailed');
+      $('#retry').hidden = false;
+    }
+    setStatus(data.execution_status === 'failed' ? 'failed' : 'completed');
+  } catch (error) {
+    if (error.fields) validateFields(input, true, error.fields);
     stepStates = Object.fromEntries(stepIds.map((id) => [id, stepStates[id] === 'running' ? 'failed' : stepStates[id] || 'skipped']));
-    if (!Object.values(stepStates).includes('failed')) stepStates.scope = 'failed';
     setStatus('failed');
-    showMessage('requestError');
+    showMessage(['timeout','busy','dependencies_unavailable','configuration'].includes(error.code || error.message) ? error.code || error.message : error.message === 'unexpectedResponse' ? 'unexpectedResponse' : 'requestError');
     $('#retry').hidden = false;
   } finally {
     run.disabled = false;
+    $('#demo-toggle').disabled = false;
     renderExamples();
     renderSteps();
     renderOutput();
@@ -252,6 +271,7 @@ function applySettings() {
   setStatus(statusKey);
   renderExamples();
   renderSteps();
+  renderEvents();
   renderOutput();
   repaintEvaluation();
 }
@@ -259,14 +279,15 @@ function applySettings() {
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const input = readInput();
-  if (!Object.keys(input).length) {
+  if (!validateFields(input)) {
     showMessage('inputNeeded');
-    form.elements.problem.focus();
+    form.querySelector('[aria-invalid="true"]').focus();
     return;
   }
   investigate(input);
 });
 form.addEventListener('input', () => {
+  validateFields(readInput());
   if (selectedCase) {
     selectedCase = undefined;
     renderExamples();
@@ -287,6 +308,7 @@ $('#theme').addEventListener('click', () => {
 });
 evaluate.addEventListener('click', async () => {
   evaluate.disabled = true;
+  $('#demo-toggle').disabled = true;
   $('#evaluation-progress').hidden = false;
   const progress = $('#progress');
   progress.max = cases.length || 1;
@@ -306,6 +328,7 @@ evaluate.addEventListener('click', async () => {
   finally {
     $('#evaluation-status').textContent = t(evaluationMessage);
     evaluate.disabled = false;
+    $('#demo-toggle').disabled = false;
     repaintEvaluation();
   }
 });
@@ -313,12 +336,33 @@ $('#csv').addEventListener('click', () => download('datatrace-evaluation.csv',
   exportRows(evaluationRows(cases, runs), notes, t, language), 'text/csv;charset=utf-8'));
 window.addEventListener('hashchange', showRoute);
 
-$('#mode').dataset.t = USE_MOCK ? 'demo' : 'live';
-$('#mode').classList.toggle('demo', USE_MOCK);
-if (!USE_MOCK) {
-  $('#evaluation-intro').dataset.t = 'evaluationLive';
-  form.querySelector('[data-t="choose"]').dataset.t = 'heroCopy';
+function updateMode() {
+  $('#mode').dataset.t = USE_MOCK ? 'demo' : 'live';
+  $('#mode').classList.toggle('demo', USE_MOCK);
+  $('#demo-toggle').checked = USE_MOCK;
+  $('#evaluation-intro').dataset.t = USE_MOCK ? 'evaluationCopy' : 'demoEvaluationOnly';
+  form.querySelector('[data-t="choose"], [data-t="liveInputHelp"]').dataset.t = USE_MOCK ? 'choose' : 'liveInputHelp';
+  evaluate.disabled = !USE_MOCK;
+  lastResult = undefined;
+  lastCase = undefined;
+  selectedCase = undefined;
+  runs = [];
+  events = [];
+  stepStates = {};
+  setStatus('ready');
+  showMessage();
+  $('#retry').hidden = true;
+  applySettings();
 }
+$('#demo-toggle').addEventListener('change', () => {
+  modeDrafts[USE_MOCK ? 'demo' : 'live'] = readInput();
+  setDemoMode($('#demo-toggle').checked);
+  const draft = modeDrafts[USE_MOCK ? 'demo' : 'live'] || {};
+  for (const key of requiredFields) form.elements[key].value = draft[key] || '';
+  validateFields(draft, false);
+  updateMode();
+});
+updateMode();
 
 showRoute();
 applySettings();

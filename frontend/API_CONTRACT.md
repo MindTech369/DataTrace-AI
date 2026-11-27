@@ -1,96 +1,108 @@
-# DataTrace AI investigation API contract
+# Frontend integration handoff
 
-The standalone frontend defaults to `USE_MOCK = true` in `api.js`. When the team implements this contract, set that flag to `false` and serve the frontend and endpoint on the same origin. The browser only calls the endpoint below. The mock and the frontend do not depend on the backend's internal orchestration, retrieval, or database.
+The four inputs and agent output fields below come from the current team code in `agent/state.py`, `agent/graph.py`, and `agent/nodes.py`. The HTTP endpoint and event envelope describe what this frontend expects the integration team to implement.
 
 ## Request
 
-`POST /api/investigate` with `Content-Type: application/json`. Send any non-empty subset of these fields. The frontend omits blank values. Report values are finite JSON numbers in the same unit. Use the problem alone for a free-text submission.
+`POST /api/investigate` with `Content-Type: application/json`.
 
 ```json
 {
-  "problem": "Why does the September dashboard count more orders than the September export?",
-  "kpi": "Orders",
-  "report_a": 1240,
-  "report_b": 1198,
-  "date_range": "September 2018",
-  "filters": "Dashboard and month-end export"
+  "user_problem": "Why do the January order counts differ? KPI: delivered_order_count.",
+  "report_a": "7269 orders, all statuses, purchase date from 2018-01-01 inclusive to 2018-02-01 exclusive, COUNT(DISTINCT order_id).",
+  "report_b": "7069 orders, delivered only, purchase date from 2018-01-01 inclusive to 2018-02-01 exclusive, COUNT(DISTINCT order_id).",
+  "data_source": "orders table. Both reports use the same unchanged database snapshot."
 }
 ```
 
-All fields except the two report values are strings. Treat the problem, date range and filters as user-provided descriptions.
+All four fields are required non-empty strings. The frontend rejects blanks and whitespace before submission. The backend must validate types and trim whitespace as well. It should return HTTP 422 with a field map for invalid inputs:
 
-## Response
+```json
+{"error":"validation","fields":{"data_source":"A non-empty string is required."}}
+```
 
-Return a JSON object with HTTP 200 for all investigation outcomes, including insufficient evidence and out-of-scope inputs. Return non-2xx HTTP status for transport, service, or unexpected request failures. The UI offers retry on those failures.
+A non-empty field can still lack information. The actual agent returns `missing_info` and `clarification_message`, then ends that run. The user edits the preserved four fields and resubmits. The current graph has no resumable checkpoint or conversation token.
+
+## Final response
+
+The frontend supports a plain JSON AgentState object or an object with `state` containing that object. For example:
 
 ```json
 {
-  "status": "supported",
-  "scenario": "date_range",
-  "cause_code": "date-window",
-  "most_likely_cause": "Report B excludes September 30.",
-  "kpi_comparison": {
-    "report_a": 1240,
-    "report_b": 1198,
-    "unit": "orders"
+  "execution_status": "completed",
+  "validation_status": "valid",
+  "identified_kpi": "delivered_order_count",
+  "report_settings": {
+    "report_a": {"value": 7269},
+    "report_b": {"value": 7069}
   },
-  "steps": [
-    {"id": "scope", "status": "done"},
-    {"id": "retrieve", "status": "done"},
-    {"id": "plan", "status": "done"},
-    {"id": "checks", "status": "done"},
-    {"id": "verify", "status": "done"}
-  ],
-  "checks": [
-    {
-      "id": "window",
-      "name": "Compare September cutoff dates",
-      "scenario": "date_range",
-      "status": "flagged",
-      "result": "42 orders fall on the omitted day.",
-      "query": "SELECT COUNT(*) FROM orders WHERE order_purchase_timestamp >= '2018-09-30' AND order_purchase_timestamp < '2018-10-01';",
-      "raw_numbers": {"omitted_orders": 42}
-    }
-  ],
-  "evidence": [
-    {
-      "id": "gap",
-      "label": "Orders on the omitted day",
-      "value": 42,
-      "source": "Order-count check",
-      "detail": "The omitted day accounts for the reported gap.",
-      "gap_contribution": 42
-    }
-  ],
-  "rules": [
-    {
-      "id": "count",
-      "document": "KPI definitions",
-      "snippet": "Count orders by purchase date within the same calendar window.",
-      "assumption": true
-    }
-  ],
-  "explanation": "Report B omits 42 orders. [Rule 1] [Check 1]",
-  "limitations": ["This investigation covers the supplied September reports."]
+  "tool_results": [],
+  "evidence_status": "insufficient",
+  "most_likely_cause": null,
+  "rules_used": [],
+  "rag_context": "",
+  "investigation_attempts": 0,
+  "investigation_stop_reason": "insufficient",
+  "final_response": "The available evidence does not establish a cause.",
+  "report_source": "model",
+  "report_validation": {"valid": true},
+  "clarification_message": null,
+  "missing_info": []
 }
 ```
 
-| Field | Type and meaning |
+These are the real output names, rather than the former proposed demo names. All output fields can be missing/null in the UI. It displays empty states without asserting a confirmed cause.
+
+| Agent field | Frontend behavior |
 | --- | --- |
-| `status` | `supported`, `hypothesis`, `insufficient_evidence`, or `out_of_scope`. Use supported only when evidence substantiates the stated cause. Use hypothesis for a tentative cause and insufficient evidence when the available inputs cannot establish a cause. |
-| `scenario` | `date_range`, `status_filter`, `duplicates`, or `outside_scope`. Omit if unclassified. |
-| `cause_code` | Stable string for comparison with the editable answer key. The UI does not infer this from prose. |
-| `most_likely_cause` | Plain text. For insufficient evidence, describe the missing information if useful. |
-| `kpi_comparison` | Object with finite numbers `report_a` and `report_b`, and optional string `unit`. The UI calculates the absolute difference and percentage relative to the magnitude of Report B. It omits the percentage for a zero baseline and the bars for negative values. |
-| `steps` | Array of objects with string `id` from the example and status `done`, `failed`, or `skipped`. Supply only verified step states. Missing states are shown as unavailable when the response arrives. Live mode uses a single JSON response. |
-| `checks` | Array of check objects. Text fields `id`, `name`, `result`, `query` are strings. `scenario` uses the scenario enum. `status` is `pass`, `flagged`, or `inconclusive`. `raw_numbers` is a JSON object keyed by metric. Queries are displayed as text. |
-| `evidence` | Array of objects. `id`, `label`, `source`, and `detail` are strings. `value` is a number or string. Only supply numeric `gap_contribution` for non-overlapping contributions in the KPI unit. |
-| `rules` | Array of objects with strings `id`, `document`, `snippet` and boolean `assumption`. |
-| `explanation` | Plain text. Optional references use one-based array positions, for example `[Rule 1]` and `[Check 1]`. |
-| `limitations` | Array of plain-text strings describing missing data or checks that could not be verified. |
+| `final_response` | Plain-text final report with original formatting retained. |
+| `tool_results` | Checks and their arguments/results. Successful numeric results become evidence tiles. Failed or rejected results remain inconclusive checks. |
+| `report_settings.report_a.value`, `report_settings.report_b.value` | Numeric comparison when available. |
+| `rag_context`, check result `references` | Actual rules and chunk references, without invented documents or queries. |
+| `evidence_status` | Displays `sufficient`, `insufficient`, or `more_checks_needed`. A fallback report does not get a confirmed cause badge. |
+| `most_likely_cause` | Shown as supported only when evidence_status is sufficient and report_source is not fallback. |
+| `report_source` | Distinct warning when `fallback`. |
+| `report_validation` | Expandable code validation result. |
+| `clarification_message`, `missing_info` | Request for details with instructions to update retained input. |
+| `investigation_attempts`, `investigation_stop_reason` | Actual count and reason returned by the agent. |
+| `execution_status` | A failed workflow displays failure and retry. |
 
-Any field or nested field may be omitted or null in the UI. A missing status is displayed as unavailable. Missing evidence, numbers, rules, explanations and limitations have explicit empty states. The backend should supply status and scenario whenever known. All response text is rendered as text.
+Do not send internal model reasoning or credentials. The UI uses the user-facing fields only. The final JSON download contains the supplied user-facing response.
 
-## Evaluation fixtures
+## Optional confirmed progress stream
 
-`sample-findings.json` stores each case's `id`, `scenario`, `input`, `expected` answer key, and `result` used only by the mock. Edit `expected.cause_code`, `expected.status`, `expected.check_ids`, and `expected.evidence_ids` to describe the desired result. The browser compares the returned IDs and checks for an explanation. Human review is needed to judge whether the prose is actually supported by the evidence. No separate test endpoint is needed.
+When progress is implemented by the integration team, use `Content-Type: application/x-ndjson`. Emit one JSON object per line after the actual graph node completes, preserving chronological order:
+
+```json
+{"type":"step","sequence":1,"id":"scope","node":"input_validation","status":"done","attempt":0,"max_attempts":3}
+{"type":"step","sequence":2,"id":"understand","node":"problem_analysis","status":"done","attempt":0,"max_attempts":3}
+{"type":"result","state":{"execution_status":"completed","clarification_message":"Please provide Report B status filter.","missing_info":["report_b.status"],"investigation_attempts":0}}
+```
+
+| UI event ID | Actual node |
+| --- | --- |
+| scope | input_validation |
+| understand | problem_analysis |
+| retrieve | rag_retrieval |
+| plan | investigation_planning |
+| checks | tool_execution |
+| verify | evidence_verification |
+| report | final_response |
+| clarify | request_clarification |
+| complete | workflow_completion |
+
+The normal graph follows scope → understanding → retrieval → planning → checks → evidence judgement → report writing and code validation → completion. Validation or understanding may branch to clarification. Evidence judgement can loop to planning. Send repeated confirmed events for repeated stages.
+
+The existing router sets MAX_ATTEMPTS to 3. The actual tool node increments investigation_attempts only when a non-empty set of calls runs. Send that count as `attempt`, and the router limit as `max_attempts`. SDK retries and report-writing repairs are separate from investigation attempts.
+
+For plain JSON responses, the frontend displays the final count and leaves stage progress unavailable. Live mode never simulates events. Demo mode alone simulates latency.
+
+## Configuration and errors
+
+`frontend/config.json` supplies `api_base_url` and `timeout_ms`. Run `python frontend/configure.py` with `DATATRACE_API_BASE_URL` and `DATATRACE_REQUEST_TIMEOUT_MS` to generate it, or supply the same public JSON through deployment configuration. Empty base URL means same-origin. The integration team owns endpoint implementation, server validation, CORS and model-key handling.
+
+The UI handles non-2xx responses, connection failure, request deadline, invalid JSON, unexpected content types and interrupted streams. It retains inputs and offers retry. Suggested error identifiers include `busy` for HTTP 409 and `dependencies_unavailable` for HTTP 503. There is no automatic demo fallback.
+
+## Demo evaluation
+
+The explicit Demo switch uses the five fictional cases in `sample-findings.json` and their editable expected answer keys. The evaluation table is labelled and enabled for these fixtures. End-to-end live evaluation belongs to the integration team after they implement the endpoint.

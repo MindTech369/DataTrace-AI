@@ -43,7 +43,7 @@ function describe(row, t, language) {
   const yesNo = (flag) => typeof flag === 'boolean' ? t(flag ? 'yes' : 'no') : flag === null ? t('na') : '—';
   const scenario = test.scenario || 'statusMissing';
   return [
-    test.id, t(scenario), test.input?.problem || test.input?.kpi || '—',
+    test.id, t(scenario), test.input?.user_problem || test.input?.kpi || '—',
     (language === 'ar' ? test.expected?.cause_ar : test.expected?.cause) || test.expected?.cause_code || '—',
     run?.result?.most_likely_cause || run?.result?.cause_code || (run?.error ? t('failed') : '—'),
     typeof row.correct === 'boolean' ? `${row.correct ? '✓' : '✕'} ${yesNo(row.correct)}` : yesNo(row.correct),

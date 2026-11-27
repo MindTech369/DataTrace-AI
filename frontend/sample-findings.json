@@ -5,10 +5,10 @@
     "title": "Date range",
     "description": "Compare reporting windows",
     "input": {
-      "problem": "Why does the September dashboard count more orders than the September export?",
-      "kpi": "Orders",
-      "report_a": 1240,
-      "report_b": 1198
+      "user_problem": "Why does the September dashboard count more orders than the September export?",
+      "report_a": "Demo report A. Count: 1240. Fictional prepared example.",
+      "report_b": "Demo report B. Count: 1198. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-01"
     },
     "ar": {
       "title": "النطاق الزمني",
@@ -95,6 +95,36 @@
       "explanation": "Report B excludes September 30. The 42 missing orders explain the entire difference. [Rule 1] [Check 1]",
       "limitations": [
         "Prepared data demonstrates the workflow. The original reports and Olist rows were not queried."
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "status": "done"
+        },
+        {
+          "id": "understand",
+          "status": "done"
+        },
+        {
+          "id": "retrieve",
+          "status": "done"
+        },
+        {
+          "id": "plan",
+          "status": "done"
+        },
+        {
+          "id": "checks",
+          "status": "done"
+        },
+        {
+          "id": "verify",
+          "status": "done"
+        },
+        {
+          "id": "report",
+          "status": "done"
+        }
       ]
     }
   },
@@ -104,10 +134,10 @@
     "title": "Status / filter",
     "description": "Compare order inclusion rules",
     "input": {
-      "problem": "Why does the dashboard count more orders than the delivered-only export?",
-      "kpi": "Orders",
-      "report_a": 1232,
-      "report_b": 1200
+      "user_problem": "Why does the dashboard count more orders than the delivered-only export?",
+      "report_a": "Demo report A. Count: 1232. Fictional prepared example.",
+      "report_b": "Demo report B. Count: 1200. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-02"
     },
     "ar": {
       "title": "الحالة والتصفية",
@@ -194,6 +224,36 @@
       "explanation": "The delivered-only filter removes 24 cancelled and 8 unavailable orders. These 32 explain the gap. [Rule 1] [Check 1]",
       "limitations": [
         "Prepared data demonstrates the workflow. The original reports and Olist rows were not queried."
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "status": "done"
+        },
+        {
+          "id": "understand",
+          "status": "done"
+        },
+        {
+          "id": "retrieve",
+          "status": "done"
+        },
+        {
+          "id": "plan",
+          "status": "done"
+        },
+        {
+          "id": "checks",
+          "status": "done"
+        },
+        {
+          "id": "verify",
+          "status": "done"
+        },
+        {
+          "id": "report",
+          "status": "done"
+        }
       ]
     }
   },
@@ -203,10 +263,10 @@
     "title": "Duplicates",
     "description": "Check for repeated order IDs",
     "input": {
-      "problem": "Why does the order-items report count more orders than the order export?",
-      "kpi": "Orders",
-      "report_a": 1280,
-      "report_b": 1200
+      "user_problem": "Why does the order-items report count more orders than the order export?",
+      "report_a": "Demo report A. Count: 1280. Fictional prepared example.",
+      "report_b": "Demo report B. Count: 1200. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-03"
     },
     "ar": {
       "title": "السجلات المكررة",
@@ -293,6 +353,36 @@
       "explanation": "Counting item rows rather than distinct order IDs adds 80 rows. [Rule 1] [Check 1]",
       "limitations": [
         "Prepared data demonstrates the workflow. The original reports and Olist rows were not queried."
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "status": "done"
+        },
+        {
+          "id": "understand",
+          "status": "done"
+        },
+        {
+          "id": "retrieve",
+          "status": "done"
+        },
+        {
+          "id": "plan",
+          "status": "done"
+        },
+        {
+          "id": "checks",
+          "status": "done"
+        },
+        {
+          "id": "verify",
+          "status": "done"
+        },
+        {
+          "id": "report",
+          "status": "done"
+        }
       ]
     }
   },
@@ -302,7 +392,10 @@
     "title": "Out of scope",
     "description": "Try a sales forecasting request",
     "input": {
-      "problem": "Predict next quarter's sales revenue."
+      "user_problem": "Predict next quarter's sales revenue.",
+      "report_a": "Demo report A. Count: not supplied. Fictional prepared example.",
+      "report_b": "Demo report B. Count: not supplied. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-04"
     },
     "ar": {
       "title": "خارج النطاق",
@@ -344,10 +437,10 @@
     "title": "Insufficient evidence",
     "description": "Compare totals with missing filters",
     "input": {
-      "problem": "Do status filters explain why the two order totals differ if I only have aggregate counts?",
-      "kpi": "Orders",
-      "report_a": 1210,
-      "report_b": 1200
+      "user_problem": "Do status filters explain why the two order totals differ if I only have aggregate counts?",
+      "report_a": "Demo report A. Count: 1210. Fictional prepared example.",
+      "report_b": "Demo report B. Count: 1200. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-05"
     },
     "ar": {
       "title": "أدلة غير كافية",
@@ -401,6 +494,36 @@
       "explanation": "The gap is 10 orders. Supply the filter definitions or counts by order status to test the hypothesis. [Check 1]",
       "limitations": [
         "Neither report's filters nor order-level records were provided."
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "status": "done"
+        },
+        {
+          "id": "understand",
+          "status": "done"
+        },
+        {
+          "id": "retrieve",
+          "status": "done"
+        },
+        {
+          "id": "plan",
+          "status": "done"
+        },
+        {
+          "id": "checks",
+          "status": "done"
+        },
+        {
+          "id": "verify",
+          "status": "done"
+        },
+        {
+          "id": "report",
+          "status": "done"
+        }
       ]
     }
   }

@@ -179,9 +179,29 @@ export function renderResult(data, helpers) {
   const evidence = withTranslation(data.evidence, localized?.evidence);
   const values = {...data.kpi_comparison};
   if (localized?.unit) values.unit = localized.unit;
+  const extra = [];
+  if (data.clarification_message) {
+    const clarification = panel(t('moreInfo'), 'clarification');
+    clarification.append(node('p', 'report-text', data.clarification_message), node('p', 'muted', t('continueInfo')));
+    extra.push(clarification);
+  }
+  if (data.agent_state) {
+    const execution = panel(t('finalReport'));
+    if (data.report_source === 'fallback') execution.append(node('p','notice',t('fallback')));
+    execution.append(node('p','report-text', data.explanation || t('noData')));
+    execution.append(node('p','muted', `${t('evidenceStatus')}: ${t(data.evidence_status || 'statusMissing')}`));
+    execution.append(node('p','muted', `${t('attempt')}: ${data.investigation_attempts ?? '—'}`));
+    if (data.investigation_stop_reason) execution.append(node('p','muted', `${t('stopReason')}: ${data.investigation_stop_reason}`));
+    if (data.report_validation) {
+      const validation = node('details');
+      validation.append(node('summary','',t('reportValidation')),node('pre','',JSON.stringify(data.report_validation,null,2)));
+      execution.append(validation);
+    }
+    extra.push(execution);
+  }
   return [
-    verdict, comparison(values, helpers), renderChecks(checks, helpers),
+    ...extra, verdict, comparison(values, helpers), renderChecks(checks, helpers),
     renderEvidence(evidence, values, helpers), renderRules(rules, t),
-    renderExplanation(localized?.explanation || data.explanation, checks, rules, helpers)
+    ...(!data.agent_state ? [renderExplanation(localized?.explanation || data.explanation, checks, rules, helpers)] : [])
   ];
 }

@@ -22,7 +22,7 @@
         <a href="#about" data-t="about">About</a>
       </nav>
       <div class="header-actions">
-        <span id="mode" class="badge demo" data-t="demo">Demo mode</span>
+        <span id="mode" class="badge" data-t="live">Live mode</span><label class="demo-toggle"><input id="demo-toggle" type="checkbox"><span data-t="enableDemo">Demo</span></label>
         <button id="language" class="header-button" type="button" lang="ar">العربية</button>
         <button id="theme" class="header-button theme" type="button" aria-label="Dark mode" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15.7A8 8 0 0 1 8.3 5 8 8 0 1 0 19 15.7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
@@ -46,24 +46,27 @@
         </svg>
       </div>
       <div class="workbench">
-        <form id="investigation" class="surface form">
+        <form id="investigation" class="surface form" novalidate>
           <h2 data-t="caseInput">Case input</h2>
           <p class="muted" data-t="choose">Choose a prepared case or describe your own discrepancy.</p>
           <div class="examples" id="examples"></div>
           <div class="extra-examples" id="extra-examples"></div>
           <p id="examples-error" class="notice error" hidden data-t="loadError">Could not load the prepared cases. Reload the page to retry.</p>
-          <label for="problem" data-t="problem">Problem description</label>
-          <textarea id="problem" name="problem" rows="4" maxlength="2000" dir="auto" data-placeholder="placeholder" placeholder="Example: Why do the two reports show different order counts for September?"></textarea>
-          <details class="structured">
-            <summary data-t="optional">Optional report details</summary>
-            <div class="fields">
-              <label><span data-t="kpi">KPI name</span><input name="kpi" dir="auto"></label>
-              <label><span data-t="dateRange">Date range</span><input name="dateRange" dir="auto"></label>
-              <label><span data-t="reportA">Report A</span><input name="reportA" type="number" step="any"></label>
-              <label><span data-t="reportB">Report B</span><input name="reportB" type="number" step="any"></label>
-              <label class="wide"><span data-t="filters">Filters</span><input name="filters" dir="auto"></label>
-            </div>
-          </details>
+
+          <div class="required-fields">
+            <label for="problem" data-t="problem">Problem description</label>
+            <textarea id="problem" name="user_problem" rows="3" maxlength="8000" dir="auto" required aria-describedby="error-user_problem"></textarea>
+            <p class="field-error" id="error-user_problem" hidden></p>
+            <label for="report-a" data-t="reportADetails">Report A details</label>
+            <textarea id="report-a" name="report_a" rows="3" maxlength="8000" dir="auto" required aria-describedby="error-report_a"></textarea>
+            <p class="field-error" id="error-report_a" hidden></p>
+            <label for="report-b" data-t="reportBDetails">Report B details</label>
+            <textarea id="report-b" name="report_b" rows="3" maxlength="8000" dir="auto" required aria-describedby="error-report_b"></textarea>
+            <p class="field-error" id="error-report_b" hidden></p>
+            <label for="data-source" data-t="dataSource">Data source</label>
+            <textarea id="data-source" name="data_source" rows="2" maxlength="8000" dir="auto" required aria-describedby="error-data_source"></textarea>
+            <p class="field-error" id="error-data_source" hidden></p>
+          </div>
           <p id="form-message" class="notice" role="status" hidden></p>
           <div class="form-actions">
             <button class="primary" id="run" data-t="run" type="submit">Run investigation</button>
@@ -74,7 +77,7 @@
         <div class="output">
           <section class="surface pipeline" aria-labelledby="pipeline-title">
             <div class="section-head"><h2 id="pipeline-title" data-t="pipeline">Investigation pipeline</h2><span id="run-status" role="status" data-t="ready">Ready</span></div>
-            <ol id="steps"></ol>
+            <ol id="steps"></ol><p class="muted" data-t="confirmedSteps">Live stages appear only after the server confirms completion.</p><ol id="event-log" class="event-log" aria-live="polite"></ol>
           </section>
           <div id="result" aria-live="polite"></div>
           <aside class="surface limitations" aria-labelledby="limitations-title">
