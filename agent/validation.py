@@ -163,37 +163,55 @@ def _expected(intent: dict, tool_results: list) -> dict:
 
 
 def _basic_findings(a: dict, b: dict, tool_results: list) -> set:
-    """Causes that the successful basic checks confirm, worked out by code from the settings."""
+    """Causes that the successful basic checks confirm, worked out by code from the settings.
+
+    A matching difference is not enough: when the user gave the report values, a check confirms
+    a cause only if it reproduces BOTH values with each report's own period, status and counting
+    method. If verify_discrepancy found that the computed counts do not reproduce the supplied
+    counts (conflicting_evidence), no basic check can confirm a cause.
+    """
+    for item in tool_results or []:
+        out = _as_dict(item.get("result")) if isinstance(item, dict) else {}
+        if item.get("tool") == "verify_discrepancy" and out.get("status") == "conflicting_evidence":
+            return set()
     found = set()
     va, vb = a.get("value"), b.get("value")
-    gap = abs(float(va) - float(vb)) if isinstance(va, (int, float)) and isinstance(vb, (int, float)) else None
+    given = isinstance(va, (int, float)) and isinstance(vb, (int, float))
     status_differs = a.get("status") != b.get("status")
     dates_differ = (a.get("start_date"), a.get("end_date_exclusive")) != (b.get("start_date"), b.get("end_date_exclusive"))
     counting_differs = a.get("counting_method") != b.get("counting_method")
     for tool, args, out in _results(tool_results):          # successful checks only
         diff = out.get("difference")
         has_diff = isinstance(diff, (int, float))
-        if tool == "check_status_filter" and status_differs and has_diff \
+        if tool == "check_status_filter" and status_differs and not dates_differ and has_diff \
                 and isinstance(out.get("filtered_orders"), (int, float)):
-         if tool == "check_status_filter" and status_differs and has_diff \
-                and isinstance(out.get("filtered_orders"), (int, float)):
+            # The check must use the reports' period.
+            if args.get("start_date") and (args.get("start_date"), args.get("end_date")) \
+                    != (a.get("start_date"), a.get("end_date_exclusive")):
+                continue
             # The count of every status this check measured: its own status, the others, and all.
             counts = {k: v for k, v in (out.get("excluded_by_status") or {}).items()}
             counts[args.get("status")] = out["filtered_orders"]
             if isinstance(out.get("all_orders"), (int, float)):
                 counts["all"] = out["all_orders"]
-            reproduces_both = (a.get("status") in counts and b.get("status") in counts
-                               and isinstance(va, (int, float)) and isinstance(vb, (int, float))
+            reproduces_both = (given and a.get("status") in counts and b.get("status") in counts
                                and counts[a["status"]] == va and counts[b["status"]] == vb)
-            if gap is None or abs(diff) == gap or reproduces_both:
+            if not given or reproduces_both:
                 found.add("status_filter")
-        elif tool == "check_date_range" and dates_differ and has_diff \
+        elif tool == "check_date_range" and dates_differ and not status_differs and has_diff \
                 and isinstance(out.get("report_a_count"), (int, float)):
-            if gap is None or abs(diff) == gap:
+            # The check must count with the reports' status.
+            if "status" in out and (out["status"] or "all") != (a.get("status") or "all"):
+                continue
+            if not given or (out["report_a_count"] == va and out.get("report_b_count") == vb):
                 found.add("date_range")
         elif tool == "check_duplicates" and counting_differs:
             extra = out.get("extra_duplicate_rows")
-            if isinstance(extra, (int, float)) and extra > 0 and (gap is None or extra >= gap):
+            if not (isinstance(extra, (int, float)) and extra > 0):
+                continue
+            # The COUNT(*) report must equal the table's rows, the other its unique orders.
+            rows_value, unique_value = (va, vb) if a.get("counting_method") == "COUNT(*)" else (vb, va)
+            if not given or (out.get("total_rows") == rows_value and out.get("unique_orders") == unique_value):
                 found.add("duplicate_rows")
     return found
 
