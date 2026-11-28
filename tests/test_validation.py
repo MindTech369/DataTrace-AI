@@ -61,7 +61,7 @@ CASES["10. Evaluation passed as an object, not a dict"] = (
     GOOD, Evaluation(evidence_status="sufficient", most_likely_cause="status_filter"), True, None)
 CASES["11. Empty report and no tool results"] = ("", None, True, None)
 
-# Teaf's review: a duplicate-row count must not pass as the difference,
+#  review: a duplicate-row count must not pass as the difference,
 # and a cause must come from the computed evidence, not from the model.
 INTENT_COMBINED = {
     "report_a": {"value": 7269, "status": "all", "start_date": "2018-01-01", "end_date_exclusive": "2018-02-01"},
@@ -123,6 +123,24 @@ TOOLS_DUP = [
      "result": {"total_rows": 7094, "unique_orders": 7069, "extra_duplicate_rows": 25}}]
 CAUSE_BOTH = "\n## Most likely cause\n- Caused by the status filter and the date range."
 CAUSE_DUP = "\n## Most likely cause\n- Caused by duplicate rows."
+# Review: a matching difference is not enough; both reported values must be reproduced.
+JAN = {"start_date": "2018-01-01", "end_date_exclusive": "2018-02-01", "counting_method": "COUNT(DISTINCT order_id)"}
+STATUS_CHECK_JAN = {"tool": "check_status_filter",
+                    "args": {"status": "delivered", "start_date": "2018-01-01", "end_date": "2018-02-01"},
+                    "result": {"all_orders": 7269, "filtered_orders": 7069, "difference": 200,
+                               "excluded_by_status": {"shipped": 74, "unavailable": 48, "canceled": 34,
+                                                      "processing": 29, "invoiced": 15}}}
+CONFLICTING = {"tool": "verify_discrepancy", "args": {},
+               "result": {"status": "conflicting_evidence", "reason": "Computed results do not reproduce the supplied report counts."}}
+INTENT_WRONG_VALUES = {"report_a": {**JAN, "value": 7469, "status": "all"},
+                       "report_b": {**JAN, "value": 7269, "status": "delivered"}}
+INTENT_RIGHT_VALUES = {"report_a": {**JAN, "value": 7269, "status": "all"},
+                       "report_b": {**JAN, "value": 7069, "status": "delivered"}}
+CAUSE_STATUS = "## Evidence\n- The difference is 200.\n## Most likely cause\n- The difference is caused by the status filter."
+DATE_CHECK = {"tool": "check_date_range", "args": {},
+              "result": {"status": "delivered", "report_a_count": 7069, "report_b_count": 6818, "difference": 251}}
+DUP_CHECK = {"tool": "check_duplicates", "args": {"table_name": "orders_duplicate_test"},
+             "result": {"total_rows": 7079, "unique_orders": 7069, "extra_duplicate_rows": 10}}
 OTHER = {  # name: (report, intent, tools, evaluation, expected valid)
     "12. Duplicate-row count used as the difference": (
         "## Evidence\n- The difference is 25.\n## Most likely cause\n- Caused by the status filter and the date range.",
@@ -234,6 +252,22 @@ OTHER = {  # name: (report, intent, tools, evaluation, expected valid)
     "41. Report B value 25 is still caught": (
         "## Evidence\n- Report B: 25 orders." + CAUSE_DUP,
         INTENT_DUP, TOOLS_DUP, {"evidence_status": "sufficient"}, False),
+    "42. Same difference, but the reported values are not reproduced": (
+        CAUSE_STATUS, INTENT_WRONG_VALUES, [STATUS_CHECK_JAN], {"evidence_status": "sufficient"}, False),
+    "43. Reported values not reproduced and verify found conflicting evidence": (
+        CAUSE_STATUS, INTENT_WRONG_VALUES, [CONFLICTING, STATUS_CHECK_JAN], {"evidence_status": "sufficient"}, False),
+    "44. Both reported values reproduced by the status check": (
+        CAUSE_STATUS, INTENT_RIGHT_VALUES, [STATUS_CHECK_JAN], {"evidence_status": "sufficient"}, True),
+    "45. Date range: same difference, wrong reported values": (
+        "## Most likely cause\n- The difference is caused by the date range.",
+        {"report_a": {**JAN, "value": 7269, "status": "delivered"},
+         "report_b": {**JAN, "value": 7018, "status": "delivered", "end_date_exclusive": "2018-01-31"}},
+        [DATE_CHECK], {"evidence_status": "sufficient"}, False),
+    "46. Duplicates: extra rows cover the gap, wrong reported values": (
+        "## Most likely cause\n- The difference is caused by duplicate rows.",
+        {"report_a": {**JAN, "value": 7279, "status": "delivered", "counting_method": "COUNT(*)"},
+         "report_b": {**JAN, "value": 7269, "status": "delivered"}},
+        [DUP_CHECK], {"evidence_status": "sufficient"}, False),
 }
 
 passed = 0
