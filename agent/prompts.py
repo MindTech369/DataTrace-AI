@@ -94,6 +94,7 @@ Rules:
    - verify_discrepancy returned unsupported_comparison: retrieve_rules, AND any matching basic check from rule 1 that has not been run yet (for a status difference, check_status_filter with report A's status and date range).
    - verify_discrepancy returned conflicting_evidence: check_duplicates and check_date_range, if not run yet. Do not call retrieve_rules.
    - verify_discrepancy returned verified, but the basic check disagrees with its numbers: run the other basic checks that have not been run yet.
+   - verify_discrepancy returned verified, but no basic check has run yet: call the matching basic check from rule 1.
    - needs_context, invalid_input, or missing_or_changed_reference: call no tools.
 
 3. Use only dates, statuses, and settings from the investigation details. Never invent them.
