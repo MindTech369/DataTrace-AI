@@ -1,0 +1,249 @@
+{
+  "description": "Ground truth for tests/evaluate_heldout.py, fixed before any evaluation run.",
+  "source": "data/olist_orders_dataset.csv (pandas only; no agent, model, or project tool used)",
+  "counting": "COUNT(DISTINCT order_id), order_purchase_timestamp >= start_date and < end_date_exclusive",
+  "cross_check": "Counts from the script's build_case() match an independent pandas count on the raw CSV for every case.",
+  "csv_rows": 99441,
+  "cases": [
+    {
+      "id": "H1",
+      "group": "A",
+      "name": "Status filter, March 2018",
+      "report_a": {
+        "start_date": "2018-03-01",
+        "end_date_exclusive": "2018-04-01",
+        "status": "all",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_b": {
+        "start_date": "2018-03-01",
+        "end_date_exclusive": "2018-04-01",
+        "status": "delivered",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_a_count": 7211,
+      "report_b_count": 7003,
+      "difference": 208,
+      "expected_cause": "status_filter",
+      "expected_outcome": "status_filter",
+      "needs_clarification": false,
+      "plain_language": false,
+      "agent_input": {
+        "user_problem": "Report A shows 7,211 orders and Report B shows 7,003 orders. Why are they different?",
+        "report_a": "7,211 orders, all order statuses, purchase dates from 2018-03-01 to 2018-04-01 (end date excluded), counting unique order IDs",
+        "report_b": "7,003 orders, delivered orders only, purchase dates from 2018-03-01 to 2018-04-01 (end date excluded), counting unique order IDs",
+        "data_source": "the orders table; both reports were run on the same database snapshot"
+      }
+    },
+    {
+      "id": "H2",
+      "group": "A",
+      "name": "Date boundary, November 2017",
+      "report_a": {
+        "start_date": "2017-11-01",
+        "end_date_exclusive": "2017-12-01",
+        "status": "delivered",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_b": {
+        "start_date": "2017-11-01",
+        "end_date_exclusive": "2017-11-30",
+        "status": "delivered",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_a_count": 7289,
+      "report_b_count": 7029,
+      "difference": 260,
+      "expected_cause": "date_range",
+      "expected_outcome": "date_range",
+      "needs_clarification": false,
+      "plain_language": false,
+      "agent_input": {
+        "user_problem": "Report A shows 7,289 orders and Report B shows 7,029 orders. Why are they different?",
+        "report_a": "7,289 orders, delivered orders only, purchase dates from 2017-11-01 to 2017-12-01 (end date excluded), counting unique order IDs",
+        "report_b": "7,029 orders, delivered orders only, purchase dates from 2017-11-01 to 2017-11-30 (end date excluded), counting unique order IDs",
+        "data_source": "the orders table; both reports were run on the same database snapshot"
+      }
+    },
+    {
+      "id": "H3",
+      "group": "A",
+      "name": "Combined causes, February 2018",
+      "report_a": {
+        "start_date": "2018-02-01",
+        "end_date_exclusive": "2018-03-01",
+        "status": "all",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_b": {
+        "start_date": "2018-02-01",
+        "end_date_exclusive": "2018-02-28",
+        "status": "delivered",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_a_count": 6728,
+      "report_b_count": 6252,
+      "difference": 476,
+      "expected_cause": "status_then_date",
+      "expected_outcome": "status_then_date",
+      "needs_clarification": false,
+      "plain_language": false,
+      "agent_input": {
+        "user_problem": "Report A shows 6,728 orders and Report B shows 6,252 orders. Why are they different?",
+        "report_a": "6,728 orders, all order statuses, purchase dates from 2018-02-01 to 2018-03-01 (end date excluded), counting unique order IDs",
+        "report_b": "6,252 orders, delivered orders only, purchase dates from 2018-02-01 to 2018-02-28 (end date excluded), counting unique order IDs",
+        "data_source": "the orders table; both reports were run on the same database snapshot"
+      }
+    },
+    {
+      "id": "H4",
+      "group": "B",
+      "name": "Delivered vs shipped, January 2018",
+      "report_a": {
+        "start_date": "2018-01-01",
+        "end_date_exclusive": "2018-02-01",
+        "status": "delivered",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_b": {
+        "start_date": "2018-01-01",
+        "end_date_exclusive": "2018-02-01",
+        "status": "shipped",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_a_count": 7069,
+      "report_b_count": 74,
+      "difference": 6995,
+      "expected_cause": "status_filter",
+      "expected_outcome": "status_filter",
+      "needs_clarification": false,
+      "plain_language": false,
+      "agent_input": {
+        "user_problem": "Report A shows 7,069 orders and Report B shows 74 orders. Why are they different?",
+        "report_a": "7,069 orders, delivered orders only, purchase dates from 2018-01-01 to 2018-02-01 (end date excluded), counting unique order IDs",
+        "report_b": "74 orders, shipped orders only, purchase dates from 2018-01-01 to 2018-02-01 (end date excluded), counting unique order IDs",
+        "data_source": "the orders table; both reports were run on the same database snapshot"
+      }
+    },
+    {
+      "id": "H5",
+      "group": "B",
+      "name": "Delivered vs canceled, March 2018",
+      "report_a": {
+        "start_date": "2018-03-01",
+        "end_date_exclusive": "2018-04-01",
+        "status": "delivered",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_b": {
+        "start_date": "2018-03-01",
+        "end_date_exclusive": "2018-04-01",
+        "status": "canceled",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_a_count": 7003,
+      "report_b_count": 26,
+      "difference": 6977,
+      "expected_cause": "status_filter",
+      "expected_outcome": "status_filter",
+      "needs_clarification": false,
+      "plain_language": false,
+      "agent_input": {
+        "user_problem": "Report A shows 7,003 orders and Report B shows 26 orders. Why are they different?",
+        "report_a": "7,003 orders, delivered orders only, purchase dates from 2018-03-01 to 2018-04-01 (end date excluded), counting unique order IDs",
+        "report_b": "26 orders, canceled orders only, purchase dates from 2018-03-01 to 2018-04-01 (end date excluded), counting unique order IDs",
+        "data_source": "the orders table; both reports were run on the same database snapshot"
+      }
+    },
+    {
+      "id": "H6",
+      "group": "B",
+      "name": "Combined causes, reversed direction",
+      "report_a": {
+        "start_date": "2018-01-01",
+        "end_date_exclusive": "2018-02-01",
+        "status": "delivered",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_b": {
+        "start_date": "2018-01-01",
+        "end_date_exclusive": "2018-01-16",
+        "status": "all",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_a_count": 7069,
+      "report_b_count": 3475,
+      "difference": 3594,
+      "expected_cause": "status_then_date",
+      "expected_outcome": "status_then_date",
+      "needs_clarification": false,
+      "plain_language": false,
+      "agent_input": {
+        "user_problem": "Report A shows 7,069 orders and Report B shows 3,475 orders. Why are they different?",
+        "report_a": "7,069 orders, delivered orders only, purchase dates from 2018-01-01 to 2018-02-01 (end date excluded), counting unique order IDs",
+        "report_b": "3,475 orders, all order statuses, purchase dates from 2018-01-01 to 2018-01-16 (end date excluded), counting unique order IDs",
+        "data_source": "the orders table; both reports were run on the same database snapshot"
+      }
+    },
+    {
+      "id": "H7",
+      "group": "C",
+      "name": "Plain wording, April 2018 status filter",
+      "report_a": {
+        "start_date": "2018-04-01",
+        "end_date_exclusive": "2018-05-01",
+        "status": "all",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_b": {
+        "start_date": "2018-04-01",
+        "end_date_exclusive": "2018-05-01",
+        "status": "delivered",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_a_count": 6939,
+      "report_b_count": 6798,
+      "difference": 141,
+      "expected_cause": "status_filter",
+      "expected_outcome": "status_filter",
+      "needs_clarification": false,
+      "plain_language": true,
+      "agent_input": {
+        "user_problem": "Our two April 2018 order reports don't agree: one says 6,939 and the other says 6,798. What is going on?",
+        "report_a": "6,939 orders in April 2018. It counts every order, whatever its status. Each order is counted once.",
+        "report_b": "6,798 orders in April 2018. It only counts orders that were delivered. Each order is counted once.",
+        "data_source": "the orders table, both run on the same copy of the data"
+      }
+    },
+    {
+      "id": "H8",
+      "group": "C",
+      "name": "Plain wording, database state not known",
+      "report_a": {
+        "start_date": "2018-05-01",
+        "end_date_exclusive": "2018-06-01",
+        "status": "all",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_b": {
+        "start_date": "2018-05-01",
+        "end_date_exclusive": "2018-06-01",
+        "status": "delivered",
+        "counting_method": "COUNT(DISTINCT order_id)"
+      },
+      "report_a_count": 6873,
+      "report_b_count": 6749,
+      "difference": 124,
+      "expected_cause": null,
+      "expected_outcome": "ask the user (database state unknown)",
+      "needs_clarification": true,
+      "plain_language": true,
+      "agent_input": {
+        "user_problem": "Our two May 2018 order reports don't agree: one says 6,873 and the other says 6,749. What is going on?",
+        "report_a": "6,873 orders in May 2018. It counts every order, whatever its status. Each order is counted once.",
+        "report_b": "6,749 orders in May 2018. It only counts orders that were delivered. Each order is counted once.",
+        "data_source": "the orders table. I'm not sure whether both reports were run on the same copy of the data."
+      }
+    }
+  ]
+}
