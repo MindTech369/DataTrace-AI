@@ -50,7 +50,11 @@ export function adaptBackendResponse(response) {
     const result = object(item.result);
     if (rejected.has(result.status)) continue;
     for (const [label, value] of Object.entries(object(result.facts || result))) {
-      if (typeof value === 'number' && Number.isFinite(value)) evidence.push({label, value, source:item.tool});
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+      // check_status_filter's `difference` is all_orders - filtered_orders, not the
+      // A-vs-B discrepancy (see backend/BACKEND_API). Label it so it is not misread.
+      const shown = item.tool === 'check_status_filter' && label === 'difference' ? 'all_orders - filtered_orders' : label;
+      evidence.push({label:shown, value, source:item.tool});
     }
   }
   const failed = response.status === 'failed' || response.execution_status === 'failed';

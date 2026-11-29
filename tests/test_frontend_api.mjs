@@ -12,7 +12,8 @@ const envelope = (extra) => ({mode:'agent', status:'answered', answer:'Report te
     {tool:'verify_discrepancy', args:{a_reported_count:7269,b_reported_count:7069},
      result:{status:'verified', finding_code:'status_filter', facts:{report_a_count:7269,report_b_count:7069,difference:200}}},
     {tool:'retrieve_rules', args:{}, result:[{chunk_id:'kpi_definition.md::section_1', text:'Delivered Order Count rule'}]},
-    {tool:'check_status_filter', args:{}, result:{status:'conflicting_evidence', all_orders:5}}
+    {tool:'check_status_filter', args:{}, result:{status:'conflicting_evidence', all_orders:5}},
+    {tool:'check_status_filter', args:{status:'shipped'}, result:{all_orders:7269, filtered_orders:74, difference:7195}}
   ], ...extra});
 const backend = {
   backendAnswered:[200, envelope()],
@@ -102,7 +103,9 @@ assert.equal(answered.explanation, 'Report text');
 assert.equal(answered.rules[0].snippet, 'Delivered Order Count rule');
 assert.equal(answered.checks[2].status, 'inconclusive');
 assert.ok(answered.evidence.some((item) => item.label === 'difference' && item.value === 200));
-assert.ok(!answered.evidence.some((item) => item.label === 'all_orders'));
+assert.ok(!answered.evidence.some((item) => item.label === 'all_orders' && item.value === 5));
+assert.ok(answered.evidence.some((item) => item.label === 'all_orders - filtered_orders' && item.value === 7195));
+assert.ok(!answered.evidence.some((item) => item.label === 'difference' && item.value === 7195));
 for (const [name, expected] of [['backendNotVerified','insufficient_evidence'], ['backendLeak','insufficient_evidence']]) {
   mode = name;
   const outcome = await api.runInvestigation(fixtures[0].input);
