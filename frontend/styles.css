@@ -121,6 +121,8 @@ textarea { resize: vertical; }
 summary { cursor: pointer; font-weight: 650; }
 .notice { padding: .7rem; margin-block: .6rem; border-radius: .6rem; background: var(--amber-fill); color: var(--amber); font-size: .86rem; }
 .notice.error { background: var(--red-fill); color: var(--red); }
+.notice.ok { background: var(--green-fill); color: var(--green); }
+.notice ul { margin: .3rem 0 0; padding-inline-start: 1.2rem; }
 .output,#result { display: grid; gap: 1rem; min-width: 0; }
 .section-head { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; justify-content: space-between; }
 #run-status { color: var(--muted); font-size: .85rem; }

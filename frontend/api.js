@@ -5,8 +5,9 @@ export let USE_MOCK = false;
 export function setDemoMode(enabled) { USE_MOCK = Boolean(enabled); }
 export const getTestCases = loadCases;
 let configuration;
+const DEFAULT_BASE_URL = 'http://127.0.0.1:8000';
 
-async function getConfiguration() {
+export async function getConfiguration() {
   configuration ??= fetch(new URL('./config.json', import.meta.url), {signal:AbortSignal.timeout(10000)})
     .then((response) => {
       if (!response.ok) throw new Error('configuration');
@@ -15,23 +16,57 @@ async function getConfiguration() {
   return configuration;
 }
 
+// `api_base_url` undefined -> local backend dev URL; "" -> same origin.
+export const baseUrl = (config) => (config.api_base_url ?? DEFAULT_BASE_URL).replace(/\/$/,'');
+
+const coded = (code, extra = {}) => Object.assign(new Error(code), {code}, extra);
+
+// FastAPI errors: {"detail": "text"} or, for 422, {"detail": [{"loc": ["body", field], "msg": ...}]}.
+async function httpError(response) {
+  const body = await response.json().catch(() => ({}));
+  if (body.error) return coded(body.error, {fields:body.fields});
+  const detail = body.detail;
+  if (response.status === 422) {
+    const fields = {};
+    for (const item of Array.isArray(detail) ? detail : []) {
+      const field = Array.isArray(item?.loc) ? item.loc[item.loc.length - 1] : undefined;
+      if (typeof field === 'string') fields[field] = item.msg || 'invalid';
+    }
+    return coded('validationError', {fields});
+  }
+  if (response.status === 503) return coded('serviceUnavailable', {detail:typeof detail === 'string' ? detail : undefined});
+  if (response.status === 409) return coded('busy');
+  return coded('requestError', {detail:typeof detail === 'string' ? detail : undefined});
+}
+
+// GET /health. Throws code 'backendUnreachable' when no server answers.
+export async function checkHealth() {
+  const config = await getConfiguration();
+  const url = baseUrl(config);
+  let response;
+  try { response = await fetch(`${url}/health`, {signal:AbortSignal.timeout(5000)}); }
+  catch { throw coded('backendUnreachable', {url}); }
+  if (!response.ok) throw await httpError(response);
+  return {...await response.json(), url};
+}
+
 export async function runInvestigation(input, options = {}) {
   if (USE_MOCK) return mockInvestigation(input, options);
   const config = await getConfiguration();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), config.timeout_ms || 300000);
   try {
-    const response = await fetch(`${(config.api_base_url || '').replace(/\/$/,'')}/api/investigate`, {
-      method:'POST', headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},
-      body:JSON.stringify(input), signal:controller.signal
-    });
-    if (!response.ok) {
-      const body = await response.json().catch(()=>({}));
-      const error = new Error(body.error || 'requestError');
-      error.fields = body.fields;
-      error.code = body.error || 'requestError';
-      throw error;
+    let response;
+    try {
+      response = await fetch(`${baseUrl(config)}/api/investigate`, {
+        method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json, application/x-ndjson'},
+        body:JSON.stringify(input), signal:controller.signal
+      });
+    } catch (error) {
+      if (error.name === 'AbortError') throw error;
+      throw coded('backendUnreachable', {url:baseUrl(config)});
     }
+    if (!response.ok) throw await httpError(response);
     const contentType = response.headers.get('Content-Type') || '';
     if (contentType.includes('application/json')) {
       const payload = await response.json();

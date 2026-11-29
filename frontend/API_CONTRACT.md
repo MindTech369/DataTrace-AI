@@ -1,5 +1,7 @@
 # Frontend integration handoff
 
+> **Update:** the backend is now implemented in `backend/main.py` (contract: `backend/BACKEND_API (2).md`). Its `/api/investigate` returns a sanitized envelope (`mode: "agent"`, `status`, `answer`, ...), not a raw AgentState, and errors use FastAPI's `detail` format. The frontend supports both; see `frontend/README.md` for the mapping. The sections below describe the original handoff proposal and the AgentState fallback path.
+
 The four inputs and agent output fields below come from the current team code in `agent/state.py`, `agent/graph.py`, and `agent/nodes.py`. The HTTP endpoint and event envelope describe what this frontend expects the integration team to implement.
 
 ## Request

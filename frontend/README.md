@@ -1,38 +1,56 @@
 # DataTrace AI frontend
 
-## Run and review
+## Run with the real backend
 
-From the repository root:
+The UI calls the FastAPI backend in `backend/main.py` (see `backend/BACKEND_API (2).md`). Use two terminals from the repository root.
+
+Terminal 1, backend (port 8000):
 
 ```powershell
-python -m http.server 8000 --bind 127.0.0.1 --directory frontend
+python -m pip install -r requirements.txt
+python -m pip install fastapi uvicorn httpx
+python -m uvicorn backend.main:app --reload
 ```
 
-Open [DataTrace AI](http://127.0.0.1:8000/). Enable the clearly labelled **Demo** checkbox to review the five prepared fictional cases, all result sections, and the evaluation table. The static server serves the frontend. Live calls require the integration team's API.
+Live investigations need `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) in the root `.env`. Without it `/health` still works and `/api/investigate` returns HTTP 503, which the UI shows as an error.
 
-Live mode collects four required strings matching the current AgentState: `user_problem`, `report_a`, `report_b`, and `data_source`. Each has field-level validation. Describe accurate report filters, dates, counts if known, and the source. When the agent asks for details, edit the retained fields and resubmit. The team graph starts a new workflow for the revised input.
-
-## Handoff to the integration team
-
-The [API contract](./API_CONTRACT.md) documents the actual agent input/output fields and the HTTP interface expected by this UI. `agentAdapter.js` maps AgentState into presentation components. The UI accepts either a plain JSON AgentState response or confirmed NDJSON workflow events followed by a final state.
-
-Set the public backend URL when the API is available:
+Terminal 2, frontend (port 5173, one of the origins the backend allows via CORS):
 
 ```powershell
-$env:DATATRACE_API_BASE_URL = 'http://127.0.0.1:8001'
+python -m http.server 5173 --bind 127.0.0.1 --directory frontend
+```
+
+Open http://127.0.0.1:5173/. Do not serve the frontend on port 8000; the backend uses it, and the backend CORS list only allows ports 3000 and 5173.
+
+In Live mode the pipeline panel shows the result of `GET /health` (connected, no Gemini key, or unreachable). `POST /api/investigate` sends the four required strings `user_problem`, `report_a`, `report_b` and `data_source`. `agentAdapter.js` maps the backend envelope (`mode: "agent"`, `status`, `answer`, `tool_results`, ...) to the result view:
+
+| Backend `status` | UI |
+| --- | --- |
+| `answered` | Supported badge with `most_likely_cause` |
+| `report_not_verified`, `insufficient_evidence`, `more_checks_needed` | Insufficient evidence; computed results only, no cause |
+| `needs_context` | Request for more information; edit the fields and run again |
+| `failed` | Failure, sanitized `execution_errors`, Retry |
+
+A cause is shown only when the status is `answered`. HTTP 422 marks the rejected fields. HTTP 503 shows the server message. A failed connection shows the start command. Live mode never falls back to prepared data.
+
+## Configuration and demo mode
+
+`frontend/config.json` holds `api_base_url` (default `http://127.0.0.1:8000`; `""` means same origin), `timeout_ms` and `demo_mode`. Regenerate it with:
+
+```powershell
+$env:DATATRACE_API_BASE_URL = 'http://127.0.0.1:8000'
 $env:DATATRACE_REQUEST_TIMEOUT_MS = '300000'
+$env:DATATRACE_DEMO_MODE = 'false'
 python frontend/configure.py
 ```
 
-This generates public `frontend/config.json`. Leave the URL empty for a same-origin API. A deployment can instead supply this JSON through its runtime configuration system. Keep model keys exclusively on the backend. The integration team configures CORS when origins differ.
-
-Live mode never falls back to prepared data on an error. A request deadline or failed connection preserves inputs and offers retry. Demo and Live retain separate form drafts within the page.
+The **Demo** checkbox (or `demo_mode: true`) switches to `mockApi.js` and the five prepared fictional cases. Use it to review the UI and the evaluation table without a backend. Keep model keys on the backend only.
 
 ## Frontend code and checks
 
-- `api.js` owns data access, response parsing, timeout, and explicit mode switching.
+- `api.js` owns data access, the `/health` check, FastAPI error mapping, timeout, and explicit mode switching.
 - `mockApi.js` owns the prepared demo path and its simulated latency.
-- `agentAdapter.js` maps real AgentState fields to the result view.
+- `agentAdapter.js` maps the backend `/api/investigate` envelope (and a raw AgentState) to the result view.
 - `results.js` handles required fields, modes, language, and workflow history.
 - `resultView.js` renders the report, clarification, checks, evidence, references, limitations and fallback label using text nodes.
 - `evaluation.js` manages the demo answer key comparison and CSV export.
@@ -41,4 +59,4 @@ Live mode never falls back to prepared data on an error. A request deadline or f
 node tests/test_frontend_api.mjs
 ```
 
-The transport tests use explicit fixtures for responses and failures. They cover stream parsing, mapping, clarification, fallback, failed-check evidence exclusion, timeout, unexpected responses, HTTP validation errors, and all five demo cases. No frontend package dependencies or build step are required.
+The transport tests use explicit fixtures for responses and failures. They cover the backend envelope statuses, FastAPI 422/503 errors, unreachable backend, the health check, stream parsing, mapping, clarification, fallback, failed-check evidence exclusion, timeout, unexpected responses, HTTP validation errors, and all five demo cases. No frontend package dependencies or build step are required.

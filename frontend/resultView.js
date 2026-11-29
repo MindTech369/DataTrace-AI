@@ -167,7 +167,7 @@ export function renderResult(data, helpers) {
   const verdict = panel(t('verdict'), 'verdict');
   const status = statuses.includes(data.status) ? data.status : 'statusMissing';
   verdict.dataset.status = status;
-  const cause = localized?.cause || data.most_likely_cause || t(status === 'insufficient_evidence' ? 'insufficientCopy' : 'noCause');
+  const cause = localized?.cause || (data.most_likely_cause && t(data.most_likely_cause)) || t(status === 'insufficient_evidence' ? 'insufficientCopy' : 'noCause');
   verdict.append(node('span', `badge ${status}`, t(status)), node('p', 'cause', cause));
   const actions = node('div', 'form-actions result-actions');
   actions.append(action(t('download'), download), action(t('print'), print));
@@ -188,6 +188,15 @@ export function renderResult(data, helpers) {
   if (data.agent_state) {
     const execution = panel(t('finalReport'));
     if (data.report_source === 'fallback') execution.append(node('p','notice',t('fallback')));
+    if (data.api_status) execution.append(node('p','muted', `${t('apiStatus')}: ${t('api_' + data.api_status)}`));
+    for (const [key, items] of [['executionErrors', data.execution_errors], ['validationErrors', data.validation_errors], ['missingInfo', data.missing_info]]) {
+      if (!list(items).length) continue;
+      const box = node('div', key === 'executionErrors' ? 'notice error' : 'notice');
+      const entries = node('ul');
+      entries.append(...list(items).map((item) => node('li', '', String(item))));
+      box.append(node('strong', '', t(key)), entries);
+      execution.append(box);
+    }
     execution.append(node('p','report-text', data.explanation || t('noData')));
     execution.append(node('p','muted', `${t('evidenceStatus')}: ${t(data.evidence_status || 'statusMissing')}`));
     execution.append(node('p','muted', `${t('attempt')}: ${data.investigation_attempts ?? '—'}`));

@@ -1,4 +1,4 @@
-import {USE_MOCK, setDemoMode, getTestCases, runAllTests, runInvestigation} from './api.js';
+import {USE_MOCK, setDemoMode, getTestCases, runAllTests, runInvestigation, checkHealth, getConfiguration} from './api.js';
 import {evaluationRows, exportRows, renderEvaluation} from './evaluation.js';
 import {translate} from './i18n.js';
 import {list, node, renderResult} from './resultView.js';
@@ -85,12 +85,39 @@ function printResult() {
   window.print();
 }
 
-function showMessage(key) {
+let messageDetail;
+const errorKeys = ['requestError','backendUnreachable','serviceUnavailable','validationError','unexpectedResponse','timeout','busy','configuration'];
+function showMessage(key, detail) {
   messageKey = key;
+  messageDetail = detail;
   const message = $('#form-message');
   message.hidden = !key;
-  message.textContent = key ? t(key) : '';
-  message.classList.toggle('error', key === 'requestError');
+  message.textContent = key ? [t(key), detail].filter(Boolean).join(' ') : '';
+  message.classList.toggle('error', errorKeys.includes(key));
+}
+
+let healthKey;
+let healthDetail;
+function renderHealth() {
+  const line = $('#backend-health');
+  line.hidden = USE_MOCK || !healthKey;
+  line.textContent = healthKey ? [t(healthKey), healthDetail].filter(Boolean).join(' ') : '';
+  line.classList.toggle('error', healthKey === 'healthDown' || healthKey === 'healthNoKey');
+  line.classList.toggle('ok', healthKey === 'healthOk');
+}
+
+async function refreshHealth() {
+  if (USE_MOCK) { renderHealth(); return; }
+  healthKey = 'healthChecking'; healthDetail = undefined; renderHealth();
+  try {
+    const health = await checkHealth();
+    healthKey = health.gemini_key_configured ? 'healthOk' : 'healthNoKey';
+    healthDetail = health.url;
+  } catch (error) {
+    healthKey = 'healthDown';
+    healthDetail = error.url || error.detail;
+  }
+  renderHealth();
 }
 
 function setStatus(key) {
@@ -226,7 +253,7 @@ async function investigate(input) {
     for (const id of stepIds) stepStates[id] ??= 'skipped';
     if (data.status === 'out_of_scope') showMessage('scopeMessage');
     if (data.execution_status === 'failed') {
-      showMessage('agentFailed');
+      showMessage('agentFailed', list(data.execution_errors).join(' '));
       $('#retry').hidden = false;
     }
     setStatus(data.execution_status === 'failed' ? 'failed' : 'completed');
@@ -234,7 +261,9 @@ async function investigate(input) {
     if (error.fields) validateFields(input, true, error.fields);
     stepStates = Object.fromEntries(stepIds.map((id) => [id, stepStates[id] === 'running' ? 'failed' : stepStates[id] || 'skipped']));
     setStatus('failed');
-    showMessage(['timeout','busy','dependencies_unavailable','configuration'].includes(error.code || error.message) ? error.code || error.message : error.message === 'unexpectedResponse' ? 'unexpectedResponse' : 'requestError');
+    const code = error.code || error.message;
+    showMessage(errorKeys.includes(code) || code === 'dependencies_unavailable' ? code : 'requestError', error.url || error.detail);
+    if (code === 'backendUnreachable') refreshHealth();
     $('#retry').hidden = false;
   } finally {
     run.disabled = false;
@@ -267,7 +296,8 @@ function applySettings() {
   $('#about-scope').replaceChildren(...scenarioIds.map((id) => node('li','',t(id))));
   $('#about-steps').replaceChildren(...stepIds.map((id) => node('li','',t(`${id}Step`))));
   if (evaluationMessage) $('#evaluation-status').textContent = t(evaluationMessage);
-  showMessage(messageKey);
+  showMessage(messageKey, messageDetail);
+  renderHealth();
   setStatus(statusKey);
   renderExamples();
   renderSteps();
@@ -353,6 +383,7 @@ function updateMode() {
   showMessage();
   $('#retry').hidden = true;
   applySettings();
+  refreshHealth();
 }
 $('#demo-toggle').addEventListener('change', () => {
   modeDrafts[USE_MOCK ? 'demo' : 'live'] = readInput();
@@ -363,6 +394,13 @@ $('#demo-toggle').addEventListener('change', () => {
   updateMode();
 });
 updateMode();
+// config.json `demo_mode: true` starts in Demo mode (prepared mock data).
+getConfiguration().then((config) => {
+  if (config.demo_mode === true && !USE_MOCK) {
+    setDemoMode(true);
+    updateMode();
+  }
+}).catch(() => {});
 
 showRoute();
 applySettings();
