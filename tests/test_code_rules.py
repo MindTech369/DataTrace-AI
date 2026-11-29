@@ -52,6 +52,21 @@ cases = [
 for name, results, want in cases:
     expect(name, _crosscheck(results, SUFFICIENT).evidence_status, want)
 
+
+# Rule: unsupported_comparison with no basic check yet means the investigation is not finished.
+UNSUPPORTED = {"tool": "verify_discrepancy", "args": {}, "result": {"status": "unsupported_comparison"}}
+INSUFFICIENT = EvidenceEvaluation(evidence_status="insufficient", reasoning="model said insufficient")
+STATUS_74_34 = basic("check_status_filter", filtered_orders=74, difference=7195)
+more = [
+    ("unsupported, no basic check, model says insufficient", [UNSUPPORTED], INSUFFICIENT, "more_checks_needed"),
+    ("unsupported, no basic check, model says sufficient", [UNSUPPORTED], SUFFICIENT, "more_checks_needed"),
+    ("unsupported, basic check ran, model says insufficient", [UNSUPPORTED, STATUS_74_34], INSUFFICIENT, "insufficient"),
+    ("unsupported, only a failed basic check", [UNSUPPORTED, FAILED], INSUFFICIENT, "more_checks_needed"),
+    ("conflicting evidence stays as the model judged", [{"tool": "verify_discrepancy", "args": {}, "result": {"status": "conflicting_evidence"}}], INSUFFICIENT, "insufficient"),
+]
+for name, results, judged, want in more:
+    expect(name, _crosscheck(results, judged).evidence_status, want)
+
 print("\nPart B: required settings")
 FULL = dict(status="all", start_date="2018-01-01", end_date_exclusive="2018-02-01",
             counting_method="COUNT(DISTINCT order_id)")

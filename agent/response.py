@@ -77,17 +77,24 @@ def _not_sufficient(evaluation, why: str):
 
 
 def _crosscheck(tool_results: list, evaluation: EvidenceEvaluation) -> EvidenceEvaluation:
-    """Code rule: a verified result is sufficient only after a SUCCESSFUL independent basic check agrees."""
-    if evaluation.evidence_status != "sufficient":
-        return evaluation
+    """Code rule: a verified result is sufficient only after a SUCCESSFUL independent basic check agrees.
+
+    Also: when verify_discrepancy returned unsupported_comparison and no basic check has run yet,
+    the investigation is not finished, so the judgement becomes more_checks_needed (never sufficient).
+    """
+    # Only checks that succeeded count; a failed check confirms nothing (same rule as validation.py).
+    basic = [r for r in tool_results if r.get("tool") in BASIC_CHECKS and _succeeded(r)]
     verified = [r["result"] for r in tool_results
                 if r.get("tool") == "verify_discrepancy" and isinstance(r.get("result"), dict)
                 and r["result"].get("status") == "verified"]
+    unsupported = any(r.get("tool") == "verify_discrepancy" and isinstance(r.get("result"), dict)
+                      and r["result"].get("status") == "unsupported_comparison" for r in tool_results)
+    if unsupported and not verified and not basic and evaluation.evidence_status in ("sufficient", "insufficient"):
+        return _not_sufficient(evaluation, "verify_discrepancy returned unsupported_comparison and no basic check has run yet.")
+    if evaluation.evidence_status != "sufficient":
+        return evaluation
     if not verified:
         return evaluation
-    # Only checks that returned a result count; a check that failed with an error confirms nothing.
-    # Only checks that succeeded count; a failed check confirms nothing (same rule as validation.py).
-    basic = [r for r in tool_results if r.get("tool") in BASIC_CHECKS and _succeeded(r)]
     if not basic:
         return _not_sufficient(evaluation, "the verified result needs a successful independent basic check.")
 

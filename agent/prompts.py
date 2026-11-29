@@ -94,6 +94,7 @@ Rules:
    - verify_discrepancy returned unsupported_comparison: retrieve_rules, AND any matching basic check from rule 1 that has not been run yet (for a status difference, check_status_filter with report A's status and date range).
    - verify_discrepancy returned conflicting_evidence: check_duplicates and check_date_range, if not run yet. Do not call retrieve_rules.
    - verify_discrepancy returned verified, but the basic check disagrees with its numbers: run the other basic checks that have not been run yet.
+   - verify_discrepancy returned verified, but no basic check has run yet: call the matching basic check from rule 1.
    - needs_context, invalid_input, or missing_or_changed_reference: call no tools.
 
 3. Use only dates, statuses, and settings from the investigation details. Never invent them.
@@ -131,6 +132,8 @@ Step 1. Read the status of the verify_discrepancy result:
 Step 2. Judge the basic checks (check_status_filter, check_date_range, check_duplicates, retrieve_rules):
 - A cause is confirmed only if the computed numbers reproduce BOTH reported values and their difference.
 - If the user gave no values, the computed counts for each report are the evidence.
+- A check_status_filter result gives the count for the status it checked (filtered_orders) and the count for every other status (excluded_by_status). If one report's value equals filtered_orders and the other report's value equals the count of its own status in excluded_by_status, both values are reproduced.
+- If both values are reproduced and the two reports differ only in their status filter, use "sufficient": the cause is the status filter. If a report's status is not the one the KPI definition uses, state that as a limitation; it is not a reason for "insufficient".
 - If the computed numbers reproduce only one report, say which report matches the KPI definition and that the other value could not be reproduced.
 - A single failed check does not make the evidence insufficient on its own.
 - Use "more_checks_needed" only if a basic check that has not been run yet could explain the difference.

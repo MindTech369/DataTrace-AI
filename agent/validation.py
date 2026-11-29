@@ -88,7 +88,8 @@ def _expected(intent: dict, tool_results: list) -> dict:
     b = (intent or {}).get("report_b") or {}
     exp = {"difference": set(), "status_part": set(), "date_part": set(),
            "duplicate_rows": set(), "report_a": set(), "report_b": set(),
-           "status": {s: set() for s in STATUSES}, "finding": set()}
+           "status": {s: set() for s in STATUSES}, "finding": set(),
+           "only_in": {"report_a": set(), "report_b": set()}}
 
     for key, rep in (("report_a", a), ("report_b", b)):
         if isinstance(rep.get("value"), (int, float)):
@@ -115,9 +116,18 @@ def _expected(intent: dict, tool_results: list) -> dict:
             exp["date_part"].add(abs(float(facts["date_contribution"])))
         if isinstance(facts.get("extra_duplicate_rows"), (int, float)):
             exp["duplicate_rows"].add(float(facts["extra_duplicate_rows"]))
-        for key in ("report_a", "report_b"):
-            if isinstance(facts.get(f"{key}_count"), (int, float)):
-                exp[key].add(float(facts[f"{key}_count"]))
+        for key, rep in (("report_a", a), ("report_b", b)):
+            if not isinstance(facts.get(f"{key}_count"), (int, float)):
+                continue
+            # check_date_range counts both periods with ONE status; that count is the
+            # report's value only if the report uses the same status.
+            if tool != "verify_discrepancy" and "status" in facts \
+                    and (facts["status"] or "all") != (rep.get("status") or "all"):
+                continue
+            exp[key].add(float(facts[f"{key}_count"]))
+        for key, field in (("report_a", "only_in_a"), ("report_b", "only_in_b")):
+            if isinstance(facts.get(field), (int, float)):
+                exp["only_in"][key].add(float(facts[field]))
         for s, n in (facts.get("excluded_by_status") or {}).items():
             if s in exp["status"]:
                 exp["status"][s].add(float(n))
@@ -126,6 +136,10 @@ def _expected(intent: dict, tool_results: list) -> dict:
             if st in exp["status"] and isinstance(facts.get("filtered_orders"), (int, float)):
                 exp["status"][st].add(float(facts["filtered_orders"]))
             for key, rep in (("report_a", a), ("report_b", b)):
+                # The check's counts belong to a report only if it used that report's period.
+                if args.get("start_date") and (args.get("start_date"), args.get("end_date")) \
+                        != (rep.get("start_date"), rep.get("end_date_exclusive")):
+                    continue
                 if rep.get("status") == "all" and isinstance(facts.get("all_orders"), (int, float)):
                     exp[key].add(float(facts["all_orders"]))
                 if rep.get("status") == st and isinstance(facts.get("filtered_orders"), (int, float)):
@@ -149,27 +163,55 @@ def _expected(intent: dict, tool_results: list) -> dict:
 
 
 def _basic_findings(a: dict, b: dict, tool_results: list) -> set:
-    """Causes that the successful basic checks confirm, worked out by code from the settings."""
+    """Causes that the successful basic checks confirm, worked out by code from the settings.
+
+    A matching difference is not enough: when the user gave the report values, a check confirms
+    a cause only if it reproduces BOTH values with each report's own period, status and counting
+    method. If verify_discrepancy found that the computed counts do not reproduce the supplied
+    counts (conflicting_evidence), no basic check can confirm a cause.
+    """
+    for item in tool_results or []:
+        out = _as_dict(item.get("result")) if isinstance(item, dict) else {}
+        if item.get("tool") == "verify_discrepancy" and out.get("status") == "conflicting_evidence":
+            return set()
     found = set()
     va, vb = a.get("value"), b.get("value")
-    gap = abs(float(va) - float(vb)) if isinstance(va, (int, float)) and isinstance(vb, (int, float)) else None
+    given = isinstance(va, (int, float)) and isinstance(vb, (int, float))
     status_differs = a.get("status") != b.get("status")
     dates_differ = (a.get("start_date"), a.get("end_date_exclusive")) != (b.get("start_date"), b.get("end_date_exclusive"))
     counting_differs = a.get("counting_method") != b.get("counting_method")
     for tool, args, out in _results(tool_results):          # successful checks only
         diff = out.get("difference")
         has_diff = isinstance(diff, (int, float))
-        if tool == "check_status_filter" and status_differs and has_diff \
+        if tool == "check_status_filter" and status_differs and not dates_differ and has_diff \
                 and isinstance(out.get("filtered_orders"), (int, float)):
-            if gap is None or abs(diff) == gap:
+            # The check must use the reports' period.
+            if args.get("start_date") and (args.get("start_date"), args.get("end_date")) \
+                    != (a.get("start_date"), a.get("end_date_exclusive")):
+                continue
+            # The count of every status this check measured: its own status, the others, and all.
+            counts = {k: v for k, v in (out.get("excluded_by_status") or {}).items()}
+            counts[args.get("status")] = out["filtered_orders"]
+            if isinstance(out.get("all_orders"), (int, float)):
+                counts["all"] = out["all_orders"]
+            reproduces_both = (given and a.get("status") in counts and b.get("status") in counts
+                               and counts[a["status"]] == va and counts[b["status"]] == vb)
+            if not given or reproduces_both:
                 found.add("status_filter")
-        elif tool == "check_date_range" and dates_differ and has_diff \
+        elif tool == "check_date_range" and dates_differ and not status_differs and has_diff \
                 and isinstance(out.get("report_a_count"), (int, float)):
-            if gap is None or abs(diff) == gap:
+            # The check must count with the reports' status.
+            if "status" in out and (out["status"] or "all") != (a.get("status") or "all"):
+                continue
+            if not given or (out["report_a_count"] == va and out.get("report_b_count") == vb):
                 found.add("date_range")
         elif tool == "check_duplicates" and counting_differs:
             extra = out.get("extra_duplicate_rows")
-            if isinstance(extra, (int, float)) and extra > 0 and (gap is None or extra >= gap):
+            if not (isinstance(extra, (int, float)) and extra > 0):
+                continue
+            # The COUNT(*) report must equal the table's rows, the other its unique orders.
+            rows_value, unique_value = (va, vb) if a.get("counting_method") == "COUNT(*)" else (vb, va)
+            if not given or (out.get("total_rows") == rows_value and out.get("unique_orders") == unique_value):
                 found.add("duplicate_rows")
     return found
 
@@ -196,7 +238,8 @@ def _claimed_causes(cause_text: str) -> set:
                     claimed.add(code)
     return claimed
 
-
+CHANGE_WORDS = ("exclude", "miss", "lose", "drop", "omit", "lack", "differ", "gap",
+                "lower by", "higher by", "smaller by", "larger by", "short by")
 def _check_claims(text: str, report: str, exp: dict, evaluation: dict | None) -> list[str]:
     wrong = []
 
@@ -210,8 +253,10 @@ def _check_claims(text: str, report: str, exp: dict, evaluation: dict | None) ->
         between = m.group(2).lower()
         if "report a" in between or "report b" in between:
             continue
-        start = max(text.rfind(".", 0, m.start()), text.rfind("\n", 0, m.start()), text.rfind(",", 0, m.start())) + 1
-        before = text[start:m.start()].lower() + " " + between
+        start = max(text.rfind(c, 0, m.start()) for c in (".", ",", ";", "\n", " and ")) + 1
+        stop = min([i for i in (text.find(c, m.end()) for c in (".", ",", ";", "\n", " and ")) if i != -1]
+                   or [len(text)])
+        before = text[start:m.start()].lower() + " " + between + " " + text[m.end():stop].lower()
         names_whole = any(w in before for w in ("between the two reports", "total", "overall", "between report"))
         names_status = "status" in before and not names_whole
         names_date = any(w in before for w in ("date", "period")) and not names_whole
@@ -223,12 +268,28 @@ def _check_claims(text: str, report: str, exp: dict, evaluation: dict | None) ->
             check("difference", m.group(3), exp["difference"])
 
     # Report A / Report B: the first number after the label.
+    # "Report B excludes 251 orders" or "Report B has 251 fewer orders" states the change,
+    # not the report's value, so that number is checked against the difference instead.
+    changes = exp["difference"] | exp["status_part"] | exp["date_part"]
     for key, label in (("report_a", "Report A"), ("report_b", "Report B")):
-        for m in re.finditer(rf"\b{label}\b([^\d\n]{{0,25}}?)" + NUM, text):
+        for m in re.finditer(rf"\b{label}\b([^\d\n]{{0,25}}?)" + NUM + r"(?:\s+(\w+))?", text):
             between = m.group(1).lower()
             if "report" in between or any(st in between for st in STATUSES):
                 continue
-            check(label, m.group(2), exp[key])
+            # "251 only in Report A, and 0 only in Report B": the 0 belongs to the next part.
+            if re.search(r"\b(and|while|whereas|but)\b|;", between):
+                continue
+            before = text[max(0, m.start() - 15):m.start()].lower()
+            after = (m.group(3) or "").lower()
+            if "only" in between or "only in" in before:
+                check(f"orders only in {label}", m.group(2), exp["only_in"][key])
+            elif after in ("extra", "duplicate", "repeated"):
+                check(f"duplicate rows in {label}", m.group(2), exp["duplicate_rows"])
+            elif any(w in between for w in CHANGE_WORDS) or re.search(r"\bby\W*$", between) \
+                    or after in ("fewer", "more", "less"):
+                check(f"change in {label}", m.group(2), changes)
+            else:
+                check(label, m.group(2), exp[key])
 
     # Duplicate rows: "10 extra duplicate rows", "extra duplicate rows: 10".
     for m in re.finditer(NUM + r"\s+(?:extra|duplicate|repeated)(?:\s+duplicate)?\s+rows?\b", text, re.I):
@@ -281,7 +342,11 @@ def validate_report(report: str, intent: dict, tool_results: list, rag_context: 
     allowed_refs = set(CHUNK.findall(evidence))
     allowed_dates = set(DATE.findall(evidence))
     allowed_numbers = _numbers(evidence) | ALLOWED_CONSTANTS
-
+    # The gap between the two reported values is computed here by code, so it counts as evidence.
+    va = (intent.get("report_a") or {}).get("value")
+    vb = (intent.get("report_b") or {}).get("value")
+    if isinstance(va, (int, float)) and isinstance(vb, (int, float)):
+        allowed_numbers.add(abs(float(va) - float(vb)))
     cited_refs = set(CHUNK.findall(report))
     cited_dates = set(DATE.findall(report))
     text = LIST_MARKER.sub(" ", CHUNK.sub(" ", DATE.sub(" ", report)))
