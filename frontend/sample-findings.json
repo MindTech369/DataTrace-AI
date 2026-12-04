@@ -1,0 +1,530 @@
+[
+  {
+    "id": "DT-01",
+    "scenario": "date_range",
+    "title": "Date range",
+    "description": "Compare reporting windows",
+    "input": {
+      "user_problem": "Why does the September dashboard count more orders than the September export?",
+      "report_a": "Demo report A. Count: 1240. Fictional prepared example.",
+      "report_b": "Demo report B. Count: 1198. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-01"
+    },
+    "ar": {
+      "title": "النطاق الزمني",
+      "description": "قارن حدود الفترات الزمنية للتقريرين",
+      "cause": "ينتهي نطاق التصدير قبل الموعد بيوم.",
+      "explanation": "يستبعد التقرير ب يوم 30 سبتمبر. وتفسّر الطلبات الـ42 الفرق كاملًا. [Rule 1] [Check 1]",
+      "checks": [
+        {
+          "result": "قُدّم 42 طلبًا في اليوم الذي استبعده التقرير ب.",
+          "name": "مقارنة تواريخ القطع في سبتمبر"
+        }
+      ],
+      "rules": [
+        {
+          "snippet": "تُحسب الطلبات حسب تاريخ الشراء ضمن الفترة الشهرية نفسها.",
+          "document": "تعريفات المؤشرات التجريبية"
+        }
+      ],
+      "evidence": [
+        {
+          "source": "بيانات محضّرة على نمط أوليست",
+          "label": "الطلبات التي تفسّر الفرق"
+        }
+      ],
+      "limitations": [
+        "البيانات المحضّرة توضّح سير العمل. لم يُستعلم عن التقريرين الأصليين أو بيانات أوليست."
+      ],
+      "unit": "طلب"
+    },
+    "expected": {
+      "cause_code": "date-window",
+      "status": "supported",
+      "check_ids": [
+        "window"
+      ],
+      "evidence_ids": [
+        "gap"
+      ],
+      "cause": "Report B uses an earlier date cutoff.",
+      "cause_ar": "يستخدم التقرير ب تاريخ قطع مبكراً."
+    },
+    "result": {
+      "status": "supported",
+      "scenario": "date_range",
+      "cause_code": "date-window",
+      "most_likely_cause": "The export closes the reporting window one day early.",
+      "kpi_comparison": {
+        "report_a": 1240,
+        "report_b": 1198,
+        "unit": "orders"
+      },
+      "checks": [
+        {
+          "id": "window",
+          "name": "Compare September cutoff dates",
+          "scenario": "date_range",
+          "status": "flagged",
+          "result": "42 orders were placed on the day excluded by Report B.",
+          "query": "SELECT COUNT(*) FROM orders WHERE order_purchase_timestamp >= '2018-09-30' AND order_purchase_timestamp < '2018-10-01';",
+          "raw_numbers": {
+            "report_a": 1240,
+            "report_b": 1198,
+            "gap": 42
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "id": "gap",
+          "label": "Orders explaining the gap",
+          "value": 42,
+          "source": "Prepared Olist-style fixture",
+          "gap_contribution": 42
+        }
+      ],
+      "rules": [
+        {
+          "id": "count",
+          "document": "Demo KPI definitions",
+          "snippet": "Count orders by purchase date using the same monthly window.",
+          "assumption": true
+        }
+      ],
+      "explanation": "Report B excludes September 30. The 42 missing orders explain the entire difference. [Rule 1] [Check 1]",
+      "limitations": [
+        "Prepared data demonstrates the workflow. The original reports and Olist rows were not queried."
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "status": "done"
+        },
+        {
+          "id": "understand",
+          "status": "done"
+        },
+        {
+          "id": "retrieve",
+          "status": "done"
+        },
+        {
+          "id": "plan",
+          "status": "done"
+        },
+        {
+          "id": "checks",
+          "status": "done"
+        },
+        {
+          "id": "verify",
+          "status": "done"
+        },
+        {
+          "id": "report",
+          "status": "done"
+        }
+      ]
+    }
+  },
+  {
+    "id": "DT-02",
+    "scenario": "status_filter",
+    "title": "Status / filter",
+    "description": "Compare order inclusion rules",
+    "input": {
+      "user_problem": "Why does the dashboard count more orders than the delivered-only export?",
+      "report_a": "Demo report A. Count: 1232. Fictional prepared example.",
+      "report_b": "Demo report B. Count: 1200. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-02"
+    },
+    "ar": {
+      "title": "الحالة والتصفية",
+      "description": "قارن قواعد إدراج الطلبات",
+      "cause": "يستبعد تقرير التسليم 32 طلبًا ملغى أو غير متاح.",
+      "explanation": "يستبعد مرشح التسليم 24 طلبًا ملغى و8 طلبات غير متاحة. وهذا يفسّر الفرق كاملًا. [Rule 1] [Check 1]",
+      "checks": [
+        {
+          "result": "ظهر 24 طلبًا ملغى و8 طلبات غير متاحة في التقرير أ وحده.",
+          "name": "مقارنة الإدراج حسب حالة الطلب"
+        }
+      ],
+      "rules": [
+        {
+          "snippet": "يشمل مؤشر الطلبات المسلّمة الطلبات التي تحمل حالة التسليم فقط.",
+          "document": "تعريفات المؤشرات التجريبية"
+        }
+      ],
+      "evidence": [
+        {
+          "source": "بيانات محضّرة على نمط أوليست",
+          "label": "الطلبات التي تفسّر الفرق"
+        }
+      ],
+      "limitations": [
+        "البيانات المحضّرة توضّح سير العمل. لم يُستعلم عن التقريرين الأصليين أو بيانات أوليست."
+      ],
+      "unit": "طلب"
+    },
+    "expected": {
+      "cause_code": "status-exclusion",
+      "status": "supported",
+      "check_ids": [
+        "window"
+      ],
+      "evidence_ids": [
+        "gap"
+      ],
+      "cause": "The status filter excludes cancelled and unavailable orders.",
+      "cause_ar": "يستبعد مرشح الحالة الطلبات الملغاة وغير المتاحة."
+    },
+    "result": {
+      "status": "supported",
+      "scenario": "status_filter",
+      "cause_code": "status-exclusion",
+      "most_likely_cause": "The delivered-only export excludes 32 cancelled or unavailable orders.",
+      "kpi_comparison": {
+        "report_a": 1232,
+        "report_b": 1200,
+        "unit": "orders"
+      },
+      "checks": [
+        {
+          "id": "window",
+          "name": "Compare inclusion by order status",
+          "scenario": "status_filter",
+          "status": "flagged",
+          "result": "24 cancelled and 8 unavailable orders appear only in Report A.",
+          "query": "SELECT order_status, COUNT(*) FROM orders WHERE order_status IN ('canceled', 'unavailable') GROUP BY order_status;",
+          "raw_numbers": {
+            "report_a": 1232,
+            "report_b": 1200,
+            "gap": 32
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "id": "gap",
+          "label": "Orders explaining the gap",
+          "value": 32,
+          "source": "Prepared Olist-style fixture",
+          "gap_contribution": 32
+        }
+      ],
+      "rules": [
+        {
+          "id": "count",
+          "document": "Demo KPI definitions",
+          "snippet": "The delivered-only KPI includes orders whose status is delivered.",
+          "assumption": true
+        }
+      ],
+      "explanation": "The delivered-only filter removes 24 cancelled and 8 unavailable orders. These 32 explain the gap. [Rule 1] [Check 1]",
+      "limitations": [
+        "Prepared data demonstrates the workflow. The original reports and Olist rows were not queried."
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "status": "done"
+        },
+        {
+          "id": "understand",
+          "status": "done"
+        },
+        {
+          "id": "retrieve",
+          "status": "done"
+        },
+        {
+          "id": "plan",
+          "status": "done"
+        },
+        {
+          "id": "checks",
+          "status": "done"
+        },
+        {
+          "id": "verify",
+          "status": "done"
+        },
+        {
+          "id": "report",
+          "status": "done"
+        }
+      ]
+    }
+  },
+  {
+    "id": "DT-03",
+    "scenario": "duplicates",
+    "title": "Duplicates",
+    "description": "Check for repeated order IDs",
+    "input": {
+      "user_problem": "Why does the order-items report count more orders than the order export?",
+      "report_a": "Demo report A. Count: 1280. Fictional prepared example.",
+      "report_b": "Demo report B. Count: 1200. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-03"
+    },
+    "ar": {
+      "title": "السجلات المكررة",
+      "description": "تحقّق من تكرار معرّفات الطلبات",
+      "cause": "أضاف الربط مع عناصر الطلب 80 صفًا مكررًا.",
+      "explanation": "أضاف عدّ صفوف العناصر 80 صفًا مقارنة بعدّ معرّفات الطلبات المميزة. [Rule 1] [Check 1]",
+      "checks": [
+        {
+          "result": "بلغ العدد 1,280 صفًا مقابل 1,200 طلب مميز.",
+          "name": "مقارنة الصفوف بمعرّفات الطلبات المميزة"
+        }
+      ],
+      "rules": [
+        {
+          "snippet": "يُحسب كل معرّف طلب مرة واحدة عند إعداد مؤشر عدد الطلبات.",
+          "document": "تعريفات المؤشرات التجريبية"
+        }
+      ],
+      "evidence": [
+        {
+          "source": "بيانات محضّرة على نمط أوليست",
+          "label": "الطلبات التي تفسّر الفرق"
+        }
+      ],
+      "limitations": [
+        "البيانات المحضّرة توضّح سير العمل. لم يُستعلم عن التقريرين الأصليين أو بيانات أوليست."
+      ],
+      "unit": "طلب"
+    },
+    "expected": {
+      "cause_code": "duplicate-join",
+      "status": "supported",
+      "check_ids": [
+        "window"
+      ],
+      "evidence_ids": [
+        "gap"
+      ],
+      "cause": "The item join repeats order IDs.",
+      "cause_ar": "يكرّر الربط مع عناصر الطلب معرّفات الطلبات."
+    },
+    "result": {
+      "status": "supported",
+      "scenario": "duplicates",
+      "cause_code": "duplicate-join",
+      "most_likely_cause": "The order-items join counts 80 repeated order rows.",
+      "kpi_comparison": {
+        "report_a": 1280,
+        "report_b": 1200,
+        "unit": "orders"
+      },
+      "checks": [
+        {
+          "id": "window",
+          "name": "Compare rows with distinct order IDs",
+          "scenario": "duplicates",
+          "status": "flagged",
+          "result": "The join produced 1,280 item rows for 1,200 distinct orders.",
+          "query": "SELECT COUNT(*) AS item_rows, COUNT(DISTINCT order_id) AS distinct_orders FROM order_items;",
+          "raw_numbers": {
+            "report_a": 1280,
+            "report_b": 1200,
+            "gap": 80
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "id": "gap",
+          "label": "Orders explaining the gap",
+          "value": 80,
+          "source": "Prepared Olist-style fixture",
+          "gap_contribution": 80
+        }
+      ],
+      "rules": [
+        {
+          "id": "count",
+          "document": "Demo KPI definitions",
+          "snippet": "Count each order_id once when reporting the number of orders.",
+          "assumption": true
+        }
+      ],
+      "explanation": "Counting item rows rather than distinct order IDs adds 80 rows. [Rule 1] [Check 1]",
+      "limitations": [
+        "Prepared data demonstrates the workflow. The original reports and Olist rows were not queried."
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "status": "done"
+        },
+        {
+          "id": "understand",
+          "status": "done"
+        },
+        {
+          "id": "retrieve",
+          "status": "done"
+        },
+        {
+          "id": "plan",
+          "status": "done"
+        },
+        {
+          "id": "checks",
+          "status": "done"
+        },
+        {
+          "id": "verify",
+          "status": "done"
+        },
+        {
+          "id": "report",
+          "status": "done"
+        }
+      ]
+    }
+  },
+  {
+    "id": "DT-04",
+    "scenario": "outside_scope",
+    "title": "Out of scope",
+    "description": "Try a sales forecasting request",
+    "input": {
+      "user_problem": "Predict next quarter's sales revenue.",
+      "report_a": "Demo report A. Count: not supplied. Fictional prepared example.",
+      "report_b": "Demo report B. Count: not supplied. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-04"
+    },
+    "ar": {
+      "title": "خارج النطاق",
+      "description": "جرّب طلبًا لتوقع المبيعات",
+      "cause": "توقع الإيرادات خارج نطاق التحقيق في التناقضات.",
+      "explanation": "اختر مشكلة تقارن تقريرين بسبب النطاق الزمني أو حالة الطلب أو السجلات المكررة.",
+      "limitations": [
+        "لم تُجر أي فحوصات."
+      ]
+    },
+    "expected": {
+      "status": "out_of_scope",
+      "cause_code": "unsupported-request",
+      "check_ids": [],
+      "evidence_ids": [],
+      "cause": "The request is for forecasting.",
+      "cause_ar": "الطلب يتعلّق بالتوقعات."
+    },
+    "result": {
+      "status": "out_of_scope",
+      "scenario": "outside_scope",
+      "cause_code": "unsupported-request",
+      "most_likely_cause": "Revenue forecasting is outside the investigation scope.",
+      "steps": [
+        {
+          "id": "scope",
+          "status": "failed"
+        }
+      ],
+      "explanation": "The request asks for a forecast. Submit a discrepancy involving dates, status filters, or duplicates.",
+      "limitations": [
+        "No checks were run."
+      ]
+    }
+  },
+  {
+    "id": "DT-05",
+    "scenario": "status_filter",
+    "title": "Insufficient evidence",
+    "description": "Compare totals with missing filters",
+    "input": {
+      "user_problem": "Do status filters explain why the two order totals differ if I only have aggregate counts?",
+      "report_a": "Demo report A. Count: 1210. Fictional prepared example.",
+      "report_b": "Demo report B. Count: 1200. Fictional prepared example.",
+      "data_source": "Fictional demo fixture DT-05"
+    },
+    "ar": {
+      "title": "أدلة غير كافية",
+      "description": "قارن مجاميع تفتقر إلى المرشحات",
+      "cause": "لا يمكن تحديد سبب الفرق من المجاميع وحدها.",
+      "explanation": "الفرق 10 طلبات. نحتاج قواعد التصفية في التقريرين أو البيانات حسب حالة الطلب. [Check 1]",
+      "checks": [
+        {
+          "result": "المتاح هو العدد الإجمالي لكل تقرير فقط.",
+          "name": "التحقق من توفر بيانات حالة الطلب"
+        }
+      ],
+      "unit": "طلب",
+      "limitations": [
+        "لم تُقدّم قواعد التصفية أو بيانات على مستوى الطلب."
+      ]
+    },
+    "expected": {
+      "status": "insufficient_evidence",
+      "cause_code": "missing-status-breakdown",
+      "check_ids": [
+        "coverage"
+      ],
+      "evidence_ids": [],
+      "cause": "Status breakdowns and filter definitions are missing.",
+      "cause_ar": "تفاصيل الحالة وتعريفات المرشحات غير متاحة."
+    },
+    "result": {
+      "status": "insufficient_evidence",
+      "scenario": "status_filter",
+      "cause_code": "missing-status-breakdown",
+      "most_likely_cause": "Aggregate totals alone cannot establish the cause.",
+      "kpi_comparison": {
+        "report_a": 1210,
+        "report_b": 1200,
+        "unit": "orders"
+      },
+      "checks": [
+        {
+          "id": "coverage",
+          "name": "Check availability of status breakdowns",
+          "scenario": "status_filter",
+          "status": "inconclusive",
+          "result": "Only report totals were supplied.",
+          "raw_numbers": {
+            "report_a": 1210,
+            "report_b": 1200
+          }
+        }
+      ],
+      "explanation": "The gap is 10 orders. Supply the filter definitions or counts by order status to test the hypothesis. [Check 1]",
+      "limitations": [
+        "Neither report's filters nor order-level records were provided."
+      ],
+      "steps": [
+        {
+          "id": "scope",
+          "status": "done"
+        },
+        {
+          "id": "understand",
+          "status": "done"
+        },
+        {
+          "id": "retrieve",
+          "status": "done"
+        },
+        {
+          "id": "plan",
+          "status": "done"
+        },
+        {
+          "id": "checks",
+          "status": "done"
+        },
+        {
+          "id": "verify",
+          "status": "done"
+        },
+        {
+          "id": "report",
+          "status": "done"
+        }
+      ]
+    }
+  }
+]
